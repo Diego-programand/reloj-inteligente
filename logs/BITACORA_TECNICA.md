@@ -244,6 +244,14 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #013 — 2026-12-01. Sincronización de Calendar por el hotspot
+
+* Google Apps Script devolvió desde el PC una agenda válida con cero eventos. Se compiló la versión `748246f` con la configuración privada del reloj y se verificó la escritura del programa por USB.
+* Al arrancar, el reloj consultó Calendar por el hotspot. Entre «Actualizando agenda» y «Agenda recibida» transcurrieron 7,3 segundos. El diagnóstico posterior indicó «Sin eventos proximos».
+* Tras guardar el evento de prueba en Google Calendar, se solicitó otra descarga con el comando `c` por USB. El reloj indicó «Agenda recibida» y el informe `i` pasó a «Agenda actualizada», estado que requiere al menos un evento válido en la memoria del reloj.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown
