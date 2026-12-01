@@ -276,6 +276,14 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #017 — 2026-12-01. Fondo lunar de la esfera
+
+* Se sustituyó el degradado de la esfera por una imagen lunar elegida por el usuario. Se ajustó la intensidad de las zonas iluminadas y se convirtió la imagen al formato nativo del panel. El fondo estático se dibuja desde la memoria del programa y ocupa 411 640 bytes (410 × 502 píxeles).
+* Imagen generada con ImageGen integrado. Instrucción de generación: «Fotografía lunar monocromática para un fondo vertical de reloj de 410 × 502. Un primer plano de la Luna entra por el lateral derecho y se pierde en la sombra hacia el centro. Cráteres reconocibles con luz rasante en plata mate y gris carbón, mar lunar oscuro, cielo negro limpio. Mantén el centro oscuro para superponer hora y agenda en blanco. Solo paisaje lunar, sin texto, marcos ni interfaz.».
+* Se verificó que el archivo `firmware/ui/assets/luna.rgb565` está incluido íntegramente en el programa. Escritura verificada en COM5. El reloj arrancó con la esfera y comunicó «Agenda actualizada».
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown

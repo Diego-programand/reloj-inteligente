@@ -6,6 +6,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Fondo lunar
+
+* La esfera muestra una Luna monocromática con cráteres en el lateral derecho y el centro oscuro para leer la hora y la próxima cita.
+
 ## 2026-12-01 — Márgenes para la pantalla redondeada
 
 * La agenda sitúa la primera fecha más abajo y deja más espacio lateral para las esquinas curvas. La esfera usa dígitos de peso regular y un fondo estático de negro a grafito.

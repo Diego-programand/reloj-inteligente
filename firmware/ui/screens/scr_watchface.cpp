@@ -21,6 +21,14 @@
 #include "services/power_manager.h"
 #include "ui/fonts/font_watch_time_108.h"
 
+// Fondo en el formato nativo de la pantalla, leído desde la memoria del programa.
+extern const uint8_t moonPixels[] asm("_binary_firmware_ui_assets_luna_rgb565_start");
+static const lv_img_dsc_t moonBackground = {
+    {LV_IMG_CF_TRUE_COLOR, 0, 0, 410, 502},
+    410 * 502 * sizeof(lv_color_t),
+    moonPixels
+};
+
 // Elementos principales de la Watchface
 static lv_obj_t *lblTimeMain        = nullptr;
 static lv_obj_t *lblAmPm            = nullptr;
@@ -197,8 +205,7 @@ static lv_obj_t *agendaLabel(lv_obj_t *parent, const lv_font_t *font, uint32_t c
 void scr_watchface_build(lv_obj_t *parentTile) {
     lv_obj_set_style_pad_all(parentTile, 0, 0);
     lv_obj_set_style_bg_color(parentTile, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_grad_color(parentTile, lv_color_hex(0x242428), 0);
-    lv_obj_set_style_bg_grad_dir(parentTile, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_img_src(parentTile, &moonBackground, 0);
     lv_obj_set_style_bg_opa(parentTile, LV_OPA_COVER, 0);
 
     lv_obj_add_event_cb(parentTile, calendar_summary_click_cb, LV_EVENT_CLICKED, nullptr);
