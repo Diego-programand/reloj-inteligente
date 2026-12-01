@@ -284,6 +284,14 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #018 — 2026-12-01. Mayor visibilidad del relieve lunar
+
+* Se mezcló un 25 % de la variante de ImageGen con el fondo anterior. En los 130 píxeles de la derecha, el nivel medio del canal verde de la imagen RGB565 subió un 18,5 %. Es una comparación del archivo, sin cambiar el control de brillo del reloj.
+* Instrucción de ImageGen: «Ajuste fotográfico ligero de exposición de esta misma imagen. Conserva exactamente el encuadre vertical, el tamaño y posición de la Luna y sus cráteres. Aumenta ligeramente, alrededor de un 20 %, la luminosidad de los medios tonos de la superficie lunar en el lateral derecho. Conserva el cielo negro y la sombra central limpia para el texto del reloj. Imagen monocromática sin texto.».
+* Se verificaron la inclusión de la imagen en el programa, la escritura por USB y el arranque del reloj.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown
