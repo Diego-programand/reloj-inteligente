@@ -71,6 +71,8 @@ bool hal_power_init(TwoWire &wirePort) {
     );
 
     pmuInitialized = true;
+    Serial.printf("[ENERGIA] Indicadores del gestor: arranque por USB=%d, por boton=%d, apagado por baja tension del sistema=%d\n",
+                  pmu.isVbusInsertOnSource(), pmu.isPwronLowOnSource(), pmu.isVsysUnderVoltageOffSource());
     return true;
 }
 
@@ -92,9 +94,12 @@ WatchPowerStatus hal_power_get_status() {
 }
 
 PwrButtonEvent hal_power_poll_button() {
-    if (!pmuInitialized) {
+    static uint32_t lastPollMs = 0;
+    const uint32_t now = millis();
+    if (!pmuInitialized || now - lastPollMs < 100) {
         return PWR_BTN_NONE;
     }
+    lastPollMs = now;
 
     // Preguntamos por I2C al registro de estados del AXP2101 (polling seguro)
     pmu.getIrqStatus();

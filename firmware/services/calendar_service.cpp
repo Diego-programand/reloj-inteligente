@@ -195,6 +195,7 @@ static void sanitizeUtf8ToAscii(const char *src, char *dst, size_t dstSize) {
 }
 
 uint32_t calendar_service_datetime_to_unix(const WatchDateTime &localDt) {
+    if (!localDt.valid) return 0;
     uint16_t year  = (localDt.year >= 2024 && localDt.year <= 2099) ? localDt.year : 2026;
     uint8_t month  = (localDt.month >= 1 && localDt.month <= 12) ? localDt.month : 11;
     uint8_t day    = (localDt.day >= 1 && localDt.day <= 31) ? localDt.day : 8;
@@ -300,6 +301,12 @@ void calendar_service_format_time_12h(uint32_t unixUtc, char *outBuf, size_t out
 
 static void populateExecutiveMockData(const char *reasonMsg) {
     uint32_t nowUnix = calendar_service_now_unix();
+    if (!nowUnix) {
+        cachedEventCount = 0;
+        usingMockData = true;
+        ++syncVersion;
+        return;
+    }
     // Redondear al minuto exacto para que las horas de inicio luzcan limpias (segundos = 00)
     uint32_t baseMinUnix = (nowUnix / 60UL) * 60UL;
 
@@ -597,6 +604,12 @@ bool calendar_service_get_next_event(CalendarEvent &outEvent,
 
     uint32_t nowUnix = calendar_service_now_unix();
 
+    if (!nowUnix) {
+        outEvent = {};
+        outMinutesUntilStart = -1;
+        outIsOngoing = false;
+        return false;
+    }
     // Buscar el primer evento válido que esté en curso o próximo a iniciar
     const CalendarEvent *bestCandidate = nullptr;
     for (size_t i = 0; i < cachedEventCount; i++) {

@@ -48,14 +48,13 @@ Para avanzar con velocidad y **cero errores acumulados**, construiremos el reloj
 
 ---
 
-## Fase 4: Sensor de Movimiento (`QMI8658`), Gesto de Muñeca y Ahorro de Batería — [COMPLETADA]
+## Fase 4. Movimiento y uso diario con batería
 
-- **Objetivo:** Que el reloj funcione en tu muñeca de forma autónoma, elegante y eficiente con batería (sin contador de pasos).
-- **Tareas:**
-  1. [x] Implementar `hal_imu` con el sensor de 6 ejes **QMI8658** (`0x6B`, acelerómetro 3D `±4g` + giroscopio 3D `±512 dps` con filtro paso-bajo interno).
-  2. [x] Implementar detector de postura e inclinación de muñeca (_Wake-on-Wrist-Raise_ al girar el reloj hacia el rostro y _Sleep-on-Wrist-Drop_ al bajar el brazo).
-  3. [x] Implementar la máquina de estados de energía (`power_manager`): apagado automático de pantalla tras 15 s de inactividad, apagado rápido al bajar el brazo, reinicio del temporizador al tocar la pantalla y encendido/apagado inmediato con el botón `PWR`.
-- **Criterio de éxito:** La pantalla se apaga sola para ahorrar batería y se enciende al instante cuando levantas el brazo para mirar la hora. _(Completado en Entrada #007 de la Bitácora)._
+- [x] El sensor QMI8658 mide la inclinación con el acelerómetro en modo de bajo consumo.
+- [x] El firmware reconoce la transición de brazo bajo a posición de lectura. También conserva el encendido por toque y el botón lateral.
+- [x] La pantalla se apaga después de 20 segundos de inactividad. El procesador sigue ejecutando el programa.
+- [ ] Medir autonomía con batería y comprobar la conservación de la hora tras un apagado prolongado.
+- Las pruebas físicas y sus resultados se registran en la entrada #010 de la bitácora.
 
 ---
 

@@ -6,6 +6,12 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Despertar por inclinación y recuperación de la hora
+
+* El reloj reconoce el paso de brazo bajo a posición de lectura con tres muestras consecutivas de cada postura.
+* Si el chip de hora perdió la cuenta, la esfera muestra «Hora pendiente de sincronizar» y oculta la agenda hasta recuperar la fecha.
+* El informe USB muestra la inclinación del sensor, la presencia de batería y el estado del cargador. El arranque informa los indicadores de encendido por USB, botón y apagado por baja tensión del sistema.
+
 ## [0.8.0] - 2026-11-08 — Paso 1 (Fase 6): Integración Google Calendar, Puente Apps Script y Modal Ejecutivo en Watchface
 
 ### Añadido (Added)

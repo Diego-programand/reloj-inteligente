@@ -207,6 +207,17 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #010 — 2026-12-01. Gesto de muñeca, hora y alimentación
+
+* Hallazgos en la versión instalada. El despertar por movimiento estaba desconectado. Una lectura inválida del chip PCF85063 podía provocar la escritura automática del 5 de noviembre de 2026 a las 16:50. El porcentaje visto por USB no permitía determinar la autonomía.
+* Se activó únicamente el acelerómetro del QMI8658, con 21 muestras por segundo. El gesto requiere tres lecturas en postura baja y tres en posición de lectura. Se mantuvieron el toque, el botón y el apagado de pantalla tras 20 segundos. El botón se consulta cada 100 ms a través del gestor de energía.
+* Se retiró la fecha fija de respaldo. Si el reloj pierde la cuenta, la esfera muestra el estado pendiente y oculta la agenda. La entrada de hora descarta fechas imposibles.
+* Se ajustó la hora desde Windows antes de actualizar. Tras el reinicio la placa devolvió el 1 de diciembre y la hora siguió avanzando. No se provocó una pérdida total de alimentación para probar el mensaje de hora pendiente.
+* Respaldo local de la aplicación anterior en `backups/app0-previa-20261201.bin`, 3.342.336 bytes, SHA-256 `0DE0A91A53B3BF83133E1160CB39A0710277F452CE129DB3A8F8A2B0414A4F10`. Se comprobó la integridad interna del programa y se verificó que la tabla de particiones coincidía. Se instaló la aplicación en `0x10000` y se verificó su escritura.
+* Ensayo por COM5. Los seis chips respondieron. Con la pantalla hacia arriba se midieron +0,94 g. Se observaron 3,848 V, 62 %, USB presente y carga activa. Con el reloj apoyado se registró «Pantalla APAGADA (Inactividad 20s)». Calendar arrancó en modo de demostración.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown

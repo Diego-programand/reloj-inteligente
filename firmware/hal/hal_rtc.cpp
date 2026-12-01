@@ -25,6 +25,14 @@ static uint8_t decToBcd(uint8_t val) {
     return (uint8_t)((val / 10 * 16) + (val % 10));
 }
 
+static bool validDateTime(const WatchDateTime &dt) {
+    static const uint8_t monthDays[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    if (dt.year < 2024 || dt.year > 2099 || dt.month < 1 || dt.month > 12) return false;
+    uint8_t maxDay = monthDays[dt.month - 1];
+    if (dt.month == 2 && dt.year % 4 == 0) ++maxDay;
+    return dt.day >= 1 && dt.day <= maxDay && dt.hour < 24 && dt.minute < 60 && dt.second < 60;
+}
+
 uint8_t hal_rtc_calc_weekday(uint16_t y, uint8_t m, uint8_t d) {
     // Algoritmo de Sakamoto para obtener el día de la semana (0 = Domingo .. 6 = Sábado)
     static const uint8_t t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
@@ -45,31 +53,12 @@ bool hal_rtc_init(TwoWire &wirePort) {
     rtcWire->beginTransmission(I2C_ADDR_PCF85063);
     rtcWire->write(PCF85063_REG_CTRL1);
     rtcWire->write(0x00);
-    rtcWire->endTransmission();
-
-    rtcInitialized = true;
-
-    // Verificar si el chip ya tiene una fecha válida (>= 2025)
-    WatchDateTime now = hal_rtc_get_time();
-    if (!now.valid || now.year < 2025 || now.month < 1 || now.month > 12) {
-        // Cargar fecha/hora inicial por defecto si estaba vacío de fábrica
-        WatchDateTime defaultDt;
-        defaultDt.year    = 2026;
-        defaultDt.month   = 11;
-        defaultDt.day     = 5;
-        defaultDt.hour    = 16;
-        defaultDt.minute  = 50;
-        defaultDt.second  = 0;
-        defaultDt.weekday = hal_rtc_calc_weekday(2026, 11, 5);
-        defaultDt.valid   = true;
-        hal_rtc_set_time(defaultDt);
-    }
-
-    return true;
+    rtcInitialized = rtcWire->endTransmission() == 0;
+    return rtcInitialized;
 }
 
 WatchDateTime hal_rtc_get_time() {
-    WatchDateTime dt = {2026, 1, 1, 0, 0, 0, 0, false};
+    WatchDateTime dt = {};
     if (!rtcInitialized || !rtcWire) {
         return dt;
     }
@@ -101,13 +90,13 @@ WatchDateTime hal_rtc_get_time() {
     dt.weekday = rawWday & 0x07;
     dt.month   = bcdToDec(rawMonth & 0x1F);
     dt.year    = 2000 + bcdToDec(rawYear);
-    dt.valid   = !oscStopped && (dt.month >= 1 && dt.month <= 12) && (dt.day >= 1 && dt.day <= 31);
+    dt.valid   = !oscStopped && validDateTime(dt);
 
     return dt;
 }
 
 bool hal_rtc_set_time(const WatchDateTime &dt) {
-    if (!rtcInitialized || !rtcWire) {
+    if (!rtcInitialized || !rtcWire || !validDateTime(dt)) {
         return false;
     }
 

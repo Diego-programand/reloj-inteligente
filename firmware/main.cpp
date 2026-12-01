@@ -7,6 +7,7 @@
 #include "config/pins_config.h"
 #include "hal/hal_display.h"
 #include "hal/hal_power.h"
+#include "hal/hal_imu.h"
 #include "hal/hal_rtc.h"
 #include "hal/hal_touch.h"
 #include "services/calendar_service.h"
@@ -60,10 +61,15 @@ void updateAndPrintStatus() {
         ui_manager_update_power(st);
     }
 
-    Serial.printf("[RELOJ] %04u-%02u-%02u %02u:%02u:%02u | Bat: %4u mV (%3d%%) | Pantalla: %s\n",
-                  dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second,
-                  st.batteryVoltageMv, st.batteryPercent,
-                  hal_display_is_on() ? "ON " : "OFF");
+    if (dt.valid) {
+        Serial.printf("[RELOJ] %04u-%02u-%02u %02u:%02u:%02u", dt.year, dt.month, dt.day,
+                      dt.hour, dt.minute, dt.second);
+    } else {
+        Serial.print("[RELOJ] Hora pendiente de sincronizar");
+    }
+    Serial.printf(" | Bateria: %s %u mV (%d%%) | USB: %s | Cargando: %s | Pantalla: %s\n",
+                  st.batteryConnected ? "detectada" : "ausente", st.batteryVoltageMv, st.batteryPercent,
+                  st.usbConnected ? "SI" : "NO", st.isCharging ? "SI" : "NO", hal_display_is_on() ? "ON" : "OFF");
 }
 
 void printSystemReport() {
@@ -82,6 +88,8 @@ void printSystemReport() {
                       ? "Modo Demo (Mock Data)"
                       : "Credenciales Wi-Fi activas");
 
+    float faceUpG;
+    if (hal_imu_read_tilt(faceUpG)) Serial.printf("  * Sensor de muneca : %.2f g (eje de pantalla)\n", faceUpG);
     scanI2CBus();
     updateAndPrintStatus();
     Serial.println("\n>>> COMANDOS POR CONSOLA USB (COM5): <<<");
@@ -106,6 +114,7 @@ void setup() {
     // 2. Inicializar gestor de energía AXP2101 (0x34)
     Serial.println("\n[1/5] Inicializando gestor de energia AXP2101 (0x34)...");
     hal_power_init(Wire);
+    Serial.println(hal_imu_init(Wire) ? "[MUNECA] Sensor listo" : "[MUNECA] Sensor no disponible");
 
     // 3. Inicializar chip de Reloj en Tiempo Real PCF85063 (0x51) y Servicio de Agenda
     Serial.println("[2/5] Inicializando chip de reloj RTC PCF85063 (0x51) y Google Calendar...");

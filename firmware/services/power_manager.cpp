@@ -7,6 +7,7 @@
 #include "hal/hal_display.h"
 #include "hal/hal_touch.h"
 #include "hal/hal_rtc.h"
+#include "hal/hal_imu.h"
 #include "ui/ui_manager.h"
 #include <lvgl.h>
 
@@ -55,14 +56,47 @@ void power_manager_toggle_screen_manual() {
     }
 }
 
+// Tres lecturas consecutivas en cada postura evitan disparar por un único golpe.
+static bool wristRaised(uint32_t now) {
+    static uint32_t lastReadMs = 0;
+    static uint8_t stableSamples = 0;
+    static bool armed = false;
+    if (now - lastReadMs < 50) return false;
+    if (now - lastReadMs > 250) {
+        stableSamples = 0;
+        armed = false;
+    }
+    lastReadMs = now;
+    float faceUpG;
+    if (!hal_imu_read_tilt(faceUpG)) {
+        armed = false;
+        stableSamples = 0;
+        return false;
+    }
+    const bool readingPosition = faceUpG >= 0.45f && faceUpG <= 1.2f;
+    const bool loweredPosition = faceUpG >= -1.2f && faceUpG <= 0.2f;
+    if ((armed && !readingPosition) || (!armed && !loweredPosition)) {
+        stableSamples = 0;
+        return false;
+    }
+    if (++stableSamples < 3) return false;
+    stableSamples = 0;
+    armed = !armed;
+    return !armed;
+}
+
 void power_manager_update() {
     uint32_t now = millis();
+
+    bool raised = wristRaised(now);
 
     // 1. Si la pantalla está APAGADA, encender al tocar cualquier parte del cristal (Tap-to-Wake)
     if (!hal_display_is_on()) {
         TouchPoint tp = hal_touch_read();
         if (tp.touched && (now - manualOffMs >= MANUAL_OFF_COOLDOWN_MS)) {
             wakeScreen("Toque en pantalla");
+        } else if (raised && now - manualOffMs >= 1000) {
+            wakeScreen("Gesto de muneca");
         }
         return;
     }

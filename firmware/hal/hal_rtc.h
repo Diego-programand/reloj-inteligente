@@ -28,7 +28,7 @@ struct WatchDateTime {
 
 /**
  * @brief Inicializa la comunicación con el chip PCF85063 en la dirección I2C 0x51.
- *        Si el reloj nunca había sido puesto en hora, le carga una hora inicial base.
+ *        La hora queda pendiente si el chip perdió la cuenta.
  */
 bool hal_rtc_init(TwoWire &wirePort);
 

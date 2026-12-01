@@ -423,6 +423,19 @@ void scr_watchface_refresh_calendar() {
 }
 
 void scr_watchface_update_time(const WatchDateTime &dt) {
+    if (!dt.valid) {
+        if (renderedDay != 0) {
+            renderedDay = 0;
+            lv_label_set_text(lblTimeMain, "");
+            lv_label_set_text(lblAmPm, "");
+            lv_label_set_text(lblWeekday, "");
+            lv_label_set_text(lblDateStr, "Hora pendiente de sincronizar");
+            lv_obj_add_flag(lblCalendarSummary, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(modalBackdrop, LV_OBJ_FLAG_HIDDEN);
+        }
+        return;
+    }
+    if (renderedDay == 0) lv_obj_clear_flag(lblCalendarSummary, LV_OBJ_FLAG_HIDDEN);
     uint32_t currentCalSyncVer = calendar_service_get_sync_version();
 
     // Política de Consumo Cero: si no cambió el minuto, el día ni la versión de agenda,
