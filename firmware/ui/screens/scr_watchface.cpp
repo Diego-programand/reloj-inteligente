@@ -25,11 +25,13 @@ static lv_obj_t *lblWeekday         = nullptr;
 static lv_obj_t *lblTimeMain        = nullptr;
 static lv_obj_t *lblAmPm            = nullptr;
 static lv_obj_t *lblDateStr         = nullptr;
-static lv_obj_t *lblCalendarSummary = nullptr;
+static lv_obj_t *calendarSummary    = nullptr;
+static lv_obj_t *lblCalendarStart   = nullptr;
+static lv_obj_t *lblCalendarTitle   = nullptr;
 
 // Elementos del Modal Emergente de Google Calendar
 static lv_obj_t *modalBackdrop      = nullptr;
-static lv_obj_t *modalCard          = nullptr;
+static lv_obj_t *lblModalStart      = nullptr;
 static lv_obj_t *lblModalHeader     = nullptr;
 static lv_obj_t *lblModalTitle      = nullptr;
 static lv_obj_t *lblModalTimeRange  = nullptr;
@@ -42,12 +44,6 @@ static int16_t  renderedMinute         = -1;
 static int32_t  renderedDate            = -1;
 static uint32_t renderedCalSyncVersion = 0xFFFFFFFFUL;
 
-// Nota técnica sobre tipografías LVGL v8.3:
-// Las fuentes internas lv_font_montserrat_* incluyen el rango ASCII 0x20..0x7F, 0xB0 (°)
-// y 0x2022 (LV_SYMBOL_BULLET = "•"). Usamos LV_SYMBOL_BULLET como punto separador
-// para garantizar un renderizado nítido en el panel AMOLED sin glifos faltantes.
-#define WATCH_SEP_DOT LV_SYMBOL_BULLET
-
 static const char *DIAS_SEMANA[] = {
     "DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"
 };
@@ -56,65 +52,6 @@ static const char *MESES_COMPLETOS[] = {
     "---", "ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
     "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"
 };
-
-/**
- * @brief Recorta un título largo añadiendo "..." para que la línea resumen
- *        siempre quepa en una sola línea limpia dentro de los 410 px de ancho.
- */
-static void truncateSummaryTitle(const char *src, char *dst, size_t dstSize, size_t maxChars) {
-    if (!dst || dstSize == 0) {
-        return;
-    }
-    if (!src || src[0] == '\0') {
-        strncpy(dst, "Evento", dstSize - 1);
-        dst[dstSize - 1] = '\0';
-        return;
-    }
-
-    size_t len = strlen(src);
-    if (len <= maxChars) {
-        strncpy(dst, src, dstSize - 1);
-        dst[dstSize - 1] = '\0';
-        return;
-    }
-
-    size_t keep = (maxChars > 3) ? (maxChars - 3) : maxChars;
-    if (keep >= dstSize) {
-        keep = dstSize - 1;
-    }
-    memcpy(dst, src, keep);
-    dst[keep] = '\0';
-
-    // Eliminar espacio final antes de "..." si quedó justo en el corte
-    while (keep > 0 && dst[keep - 1] == ' ') {
-        dst[--keep] = '\0';
-    }
-
-    strncat(dst, "...", dstSize - strlen(dst) - 1);
-}
-
-/**
- * @brief Formatea el tiempo restante en formato corto para la Watchface
- *        (ej. "Ahora", "en 20m", "en 1h 30m", "en 2h").
- */
-static void formatRelativeTimeShort(int32_t minsUntil, bool isOngoing, char *outBuf, size_t outSize) {
-    if (!outBuf || outSize == 0) {
-        return;
-    }
-    if (isOngoing || minsUntil <= 0) {
-        snprintf(outBuf, outSize, "Ahora");
-    } else if (minsUntil < 60) {
-        snprintf(outBuf, outSize, "en %ldm", (long)minsUntil);
-    } else {
-        long hours = (long)(minsUntil / 60);
-        long mins  = (long)(minsUntil % 60);
-        if (mins > 0) {
-            snprintf(outBuf, outSize, "en %ldh %ldm", hours, mins);
-        } else {
-            snprintf(outBuf, outSize, "en %ldh", hours);
-        }
-    }
-}
 
 /**
  * @brief Formatea el tiempo restante en formato descriptivo para el modal emergente
@@ -143,78 +80,46 @@ static void formatRelativeTimeLong(int32_t minsUntil, bool isOngoing, char *outB
  * @brief Actualiza los textos del modal emergente con el estado actual de la agenda.
  */
 static void updateModalContent(const CalendarEvent &ev, bool hasEvent, int32_t minsUntil, bool isOngoing) {
-    if (!lblModalHeader || !lblModalTitle || !lblModalTimeRange || !lblModalLocation) {
-        return;
-    }
-
     if (!hasEvent) {
         lv_label_set_text(lblModalHeader, "AGENDA");
+        lv_label_set_text(lblModalStart, "");
         lv_label_set_text(lblModalTitle, calendar_service_status());
         lv_label_set_text(lblModalTimeRange, "");
         lv_label_set_text(lblModalLocation, "");
         return;
     }
-    lv_label_set_text(lblModalHeader, isOngoing ? "EVENTO EN CURSO" : "PROXIMO EVENTO");
 
-    lv_label_set_text(lblModalTitle, (ev.title[0] != '\0') ? ev.title : "Evento sin titulo");
-
-    char relBuf[32];
-    formatRelativeTimeLong(minsUntil, isOngoing, relBuf, sizeof(relBuf));
-
+    char relative[32];
+    formatRelativeTimeLong(minsUntil, isOngoing, relative, sizeof(relative));
+    lv_label_set_text(lblModalHeader, relative);
+    lv_label_set_text(lblModalTitle, ev.title[0] ? ev.title : "Evento");
+    lv_label_set_text(lblModalLocation, ev.location);
     if (ev.allDay) {
-        lv_label_set_text_fmt(lblModalTimeRange, "Todo el dia " WATCH_SEP_DOT " %s", relBuf);
+        lv_label_set_text(lblModalStart, "Todo el dia");
+        lv_label_set_text(lblModalTimeRange, "");
     } else {
-        uint8_t sh24 = 0, smin = 0;
-        uint8_t eh24 = 0, emin = 0;
-        calendar_service_unix_to_local_hm(ev.startUnix, sh24, smin);
-        calendar_service_unix_to_local_hm(ev.endUnix, eh24, emin);
-
-        char start12h[16];
-        calendar_service_format_time_12h(ev.startUnix, start12h, sizeof(start12h));
-
-        lv_label_set_text_fmt(lblModalTimeRange,
-                              "%02u:%02u - %02u:%02u (%s)\n%s",
-                              sh24, smin, eh24, emin, start12h, relBuf);
-    }
-
-    if (ev.location[0] != '\0') {
-        lv_label_set_text_fmt(lblModalLocation, "Ubicacion: %s", ev.location);
-    } else {
-        lv_label_set_text(lblModalLocation, "Sin ubicacion especificada");
+        char start[16], end[16];
+        calendar_service_format_time_12h(ev.startUnix, start, sizeof(start));
+        calendar_service_format_time_12h(ev.endUnix, end, sizeof(end));
+        lv_label_set_text(lblModalStart, start);
+        lv_label_set_text_fmt(lblModalTimeRange, "Hasta %s", end);
     }
 }
 
-/**
- * @brief Actualiza la línea resumen bajo la fecha y (si está abierto) el modal emergente.
- */
 static void updateCalendarWidgets() {
     CalendarEvent nextEv;
     int32_t minsUntil = -1;
-    bool isOngoing    = false;
-    bool hasEvent     = calendar_service_get_next_event(nextEv, minsUntil, isOngoing);
+    bool isOngoing = false;
+    bool hasEvent = calendar_service_get_next_event(nextEv, minsUntil, isOngoing);
 
-    if (lblCalendarSummary) {
-        if (!hasEvent) {
-            lv_label_set_text(lblCalendarSummary, calendar_service_status());
-        } else {
-            char shortTitle[24];
-            truncateSummaryTitle(nextEv.title, shortTitle, sizeof(shortTitle), 15);
-
-            char relShort[24];
-            formatRelativeTimeShort(minsUntil, isOngoing, relShort, sizeof(relShort));
-
-            if (nextEv.allDay) {
-                lv_label_set_text_fmt(lblCalendarSummary,
-                                      "Hoy " WATCH_SEP_DOT " %s (%s)",
-                                      shortTitle, relShort);
-            } else {
-                uint8_t sh24 = 0, smin = 0;
-                calendar_service_unix_to_local_hm(nextEv.startUnix, sh24, smin);
-                lv_label_set_text_fmt(lblCalendarSummary,
-                                      "%02u:%02u " WATCH_SEP_DOT " %s (%s)",
-                                      sh24, smin, shortTitle, relShort);
-            }
-        }
+    if (hasEvent) {
+        char start[16] = "Todo el dia";
+        if (!nextEv.allDay) calendar_service_format_time_12h(nextEv.startUnix, start, sizeof(start));
+        lv_label_set_text(lblCalendarStart, start);
+        lv_label_set_text(lblCalendarTitle, nextEv.title[0] ? nextEv.title : "Evento");
+    } else {
+        lv_label_set_text(lblCalendarStart, "");
+        lv_label_set_text(lblCalendarTitle, calendar_service_status());
     }
 
     if (modalBackdrop && !lv_obj_has_flag(modalBackdrop, LV_OBJ_FLAG_HIDDEN)) {
@@ -239,6 +144,7 @@ static void calendar_summary_click_cb(lv_event_t *e) {
     bool hasEvent     = calendar_service_get_next_event(nextEv, minsUntil, isOngoing);
 
     updateModalContent(nextEv, hasEvent, minsUntil, isOngoing);
+    lv_obj_scroll_to_y(lv_obj_get_parent(lblModalStart), 0, LV_ANIM_OFF);
     lv_obj_clear_flag(modalBackdrop, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(modalBackdrop);
 }
@@ -256,6 +162,15 @@ static void modal_close_event_cb(lv_event_t *e) {
     if (modalBackdrop) {
         lv_obj_add_flag(modalBackdrop, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+static lv_obj_t *agendaLabel(lv_obj_t *parent, const lv_font_t *font, uint32_t color, int width) {
+    lv_obj_t *label = lv_label_create(parent);
+    lv_obj_set_width(label, width);
+    lv_label_set_text(label, "");
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
+    return label;
 }
 
 void scr_watchface_build(lv_obj_t *parentTile) {
@@ -302,104 +217,59 @@ void scr_watchface_build(lv_obj_t *parentTile) {
     lv_label_set_text(lblDateStr, "08 NOVIEMBRE");
     lv_obj_align(lblDateStr, LV_ALIGN_CENTER, 0, 118);
 
-    // 6. Línea interactiva de Google Calendar bajo la fecha (18pt, titanio #71717A)
-    lblCalendarSummary = lv_label_create(parentTile);
-    lv_obj_set_width(lblCalendarSummary, 390);
-    lv_label_set_long_mode(lblCalendarSummary, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(lblCalendarSummary, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(lblCalendarSummary, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_text_color(lblCalendarSummary, lv_color_hex(0x71717A), 0);
-    lv_label_set_text(lblCalendarSummary, calendar_service_status());
-    lv_obj_align(lblCalendarSummary, LV_ALIGN_CENTER, 0, 172);
-    lv_obj_add_flag(lblCalendarSummary, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(lblCalendarSummary, 18);
-    lv_obj_add_event_cb(lblCalendarSummary, calendar_summary_click_cb, LV_EVENT_CLICKED, nullptr);
+    calendarSummary = lv_obj_create(parentTile);
+    lv_obj_remove_style_all(calendarSummary);
+    lv_obj_set_style_pad_all(calendarSummary, 0, 0);
+    lv_obj_set_size(calendarSummary, 340, 68);
+    lv_obj_align(calendarSummary, LV_ALIGN_CENTER, 0, 185);
+    lv_obj_clear_flag(calendarSummary, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(calendarSummary, calendar_summary_click_cb, LV_EVENT_CLICKED, nullptr);
 
-    // 7. Modal Emergente Minimalista (Superposición 410x502 sobre parentTile, oculto al inicio)
+    lblCalendarStart = agendaLabel(calendarSummary, &lv_font_montserrat_24, 0xF4F4F5, 340);
+    lv_obj_set_style_text_align(lblCalendarStart, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(lblCalendarStart, LV_ALIGN_TOP_MID, 0, 3);
+    lblCalendarTitle = agendaLabel(calendarSummary, &lv_font_montserrat_18, 0xA1A1AA, 340);
+    lv_obj_set_height(lblCalendarTitle, lv_font_montserrat_18.line_height);
+    lv_label_set_long_mode(lblCalendarTitle, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(lblCalendarTitle, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(lblCalendarTitle, LV_ALIGN_BOTTOM_MID, 0, -5);
+
     modalBackdrop = lv_obj_create(parentTile);
-    lv_obj_set_size(modalBackdrop, 410, 502);
-    lv_obj_align(modalBackdrop, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_remove_style_all(modalBackdrop);
     lv_obj_set_style_pad_all(modalBackdrop, 0, 0);
-    lv_obj_set_style_border_width(modalBackdrop, 0, 0);
-    lv_obj_set_style_radius(modalBackdrop, 0, 0);
+    lv_obj_set_size(modalBackdrop, 410, 502);
+    lv_obj_center(modalBackdrop);
     lv_obj_set_style_bg_color(modalBackdrop, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_opa(modalBackdrop, LV_OPA_90, 0);
+    lv_obj_set_style_bg_opa(modalBackdrop, LV_OPA_COVER, 0);
     lv_obj_clear_flag(modalBackdrop, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scrollbar_mode(modalBackdrop, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_add_flag(modalBackdrop, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(modalBackdrop, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(modalBackdrop, modal_close_event_cb, LV_EVENT_CLICKED, nullptr);
 
-    // Tarjeta ejecutiva del modal (366x284 px, coordenadas pares, fondo grafito #18181B)
-    modalCard = lv_obj_create(modalBackdrop);
-    lv_obj_set_size(modalCard, 366, 284);
-    lv_obj_align(modalCard, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_pad_all(modalCard, 0, 0);
-    lv_obj_set_style_bg_color(modalCard, lv_color_hex(0x18181B), 0);
-    lv_obj_set_style_bg_opa(modalCard, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(modalCard, lv_color_hex(0x27272A), 0);
-    lv_obj_set_style_border_width(modalCard, 1, 0);
-    lv_obj_set_style_radius(modalCard, 16, 0);
-    lv_obj_clear_flag(modalCard, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scrollbar_mode(modalCard, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_t *details = lv_obj_create(modalBackdrop);
+    lv_obj_remove_style_all(details);
+    lv_obj_set_style_pad_all(details, 0, 0);
+    lv_obj_set_size(details, 322, 330);
+    lv_obj_align(details, LV_ALIGN_TOP_MID, 0, 62);
+    lv_obj_set_scroll_dir(details, LV_DIR_VER);
+    lv_obj_set_flex_flow(details, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(details, 10, 0);
+    lblModalHeader = agendaLabel(details, &lv_font_montserrat_18, 0xA1A1AA, 322);
+    lblModalStart = agendaLabel(details, &lv_font_montserrat_48, 0xF4F4F5, 322);
+    lblModalTitle = agendaLabel(details, &lv_font_montserrat_28, 0xF4F4F5, 322);
+    lblModalTimeRange = agendaLabel(details, &lv_font_montserrat_20, 0xA1A1AA, 322);
+    lblModalLocation = agendaLabel(details, &lv_font_montserrat_18, 0xA1A1AA, 322);
 
-    // Encabezado sutil del modal (14pt, titanio #71717A, letter-space 2)
-    lblModalHeader = lv_label_create(modalCard);
-    lv_obj_set_style_text_font(lblModalHeader, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(lblModalHeader, lv_color_hex(0x71717A), 0);
-    lv_obj_set_style_text_letter_space(lblModalHeader, 2, 0);
-    lv_label_set_text(lblModalHeader, "PROXIMO EVENTO");
-    lv_obj_align(lblModalHeader, LV_ALIGN_TOP_MID, 0, 20);
-
-    // Título completo del evento (24pt, blanco alabastro #F4F4F5, wrap en 322 px)
-    lblModalTitle = lv_label_create(modalCard);
-    lv_obj_set_width(lblModalTitle, 322);
-    lv_label_set_long_mode(lblModalTitle, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_align(lblModalTitle, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(lblModalTitle, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(lblModalTitle, lv_color_hex(0xF4F4F5), 0);
-    lv_label_set_text(lblModalTitle, "Reunion de Estrategia");
-    lv_obj_align(lblModalTitle, LV_ALIGN_TOP_MID, 0, 50);
-
-    // Rango horario y tiempo restante (18pt, plata cepillada #A1A1AA)
-    lblModalTimeRange = lv_label_create(modalCard);
-    lv_obj_set_width(lblModalTimeRange, 334);
-    lv_label_set_long_mode(lblModalTimeRange, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_align(lblModalTimeRange, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(lblModalTimeRange, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_text_color(lblModalTimeRange, lv_color_hex(0xA1A1AA), 0);
-    lv_label_set_text(lblModalTimeRange, "16:00 - 16:45 (04:00 PM)\nEn 20 min");
-    lv_obj_align(lblModalTimeRange, LV_ALIGN_TOP_MID, 0, 120);
-
-    // Ubicación del evento (16pt, titanio #71717A)
-    lblModalLocation = lv_label_create(modalCard);
-    lv_obj_set_width(lblModalLocation, 322);
-    lv_label_set_long_mode(lblModalLocation, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(lblModalLocation, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(lblModalLocation, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(lblModalLocation, lv_color_hex(0x71717A), 0);
-    lv_label_set_text(lblModalLocation, "Ubicacion: Sala Juntas B");
-    lv_obj_align(lblModalLocation, LV_ALIGN_TOP_MID, 0, 182);
-
-    // Botón sutil para cerrar (148x40 px, fondo #27272A, borde #71717A 1px, radio 10px)
-    btnCloseModal = lv_btn_create(modalCard);
-    lv_obj_set_size(btnCloseModal, 148, 40);
-    lv_obj_align(btnCloseModal, LV_ALIGN_BOTTOM_MID, 0, -20);
+    btnCloseModal = lv_btn_create(modalBackdrop);
+    lv_obj_set_size(btnCloseModal, 140, 48);
+    lv_obj_align(btnCloseModal, LV_ALIGN_BOTTOM_MID, 0, -34);
     lv_obj_set_style_pad_all(btnCloseModal, 0, 0);
     lv_obj_set_style_bg_color(btnCloseModal, lv_color_hex(0x27272A), 0);
-    lv_obj_set_style_bg_opa(btnCloseModal, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(btnCloseModal, lv_color_hex(0x71717A), 0);
-    lv_obj_set_style_border_width(btnCloseModal, 1, 0);
-    lv_obj_set_style_radius(btnCloseModal, 10, 0);
+    lv_obj_set_style_radius(btnCloseModal, 24, 0);
     lv_obj_set_style_shadow_width(btnCloseModal, 0, 0);
     lv_obj_add_event_cb(btnCloseModal, modal_close_event_cb, LV_EVENT_CLICKED, nullptr);
-
-    lv_obj_t *lblCloseBtn = lv_label_create(btnCloseModal);
-    lv_obj_set_style_text_font(lblCloseBtn, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(lblCloseBtn, lv_color_hex(0xF4F4F5), 0);
-    lv_obj_set_style_text_letter_space(lblCloseBtn, 2, 0);
-    lv_label_set_text(lblCloseBtn, "CERRAR");
-    lv_obj_align(lblCloseBtn, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_t *close = agendaLabel(btnCloseModal, &lv_font_montserrat_18, 0xF4F4F5, LV_SIZE_CONTENT);
+    lv_label_set_text(close, "Cerrar");
+    lv_obj_center(close);
 
     renderedHour           = -1;
     renderedMinute         = -1;
@@ -420,12 +290,12 @@ void scr_watchface_update_time(const WatchDateTime &dt) {
             lv_label_set_text(lblAmPm, "");
             lv_label_set_text(lblWeekday, "");
             lv_label_set_text(lblDateStr, "Hora pendiente de sincronizar");
-            lv_obj_add_flag(lblCalendarSummary, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(calendarSummary, LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(modalBackdrop, LV_OBJ_FLAG_HIDDEN);
         }
         return;
     }
-    if (renderedDate == 0) lv_obj_clear_flag(lblCalendarSummary, LV_OBJ_FLAG_HIDDEN);
+    if (renderedDate == 0) lv_obj_clear_flag(calendarSummary, LV_OBJ_FLAG_HIDDEN);
     uint32_t currentCalSyncVer = calendar_service_get_sync_version();
 
     // Política de Consumo Cero: si no cambió el minuto, el día ni la versión de agenda,

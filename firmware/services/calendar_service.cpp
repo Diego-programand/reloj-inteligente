@@ -282,7 +282,7 @@ void calendar_service_format_time_12h(uint32_t unixUtc, char *outBuf, size_t out
     if (h12 == 0) {
         h12 = 12;
     }
-    snprintf(outBuf, outBufSize, "%02u:%02u %s", h12, min, ampm);
+    snprintf(outBuf, outBufSize, "%u:%02u %s", h12, min, ampm);
 }
 
 // HTTPClient elimina el formato de transferencia por partes antes de escribir aquí.

@@ -6,6 +6,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Recordatorio de Calendar en formato de 12 horas
+
+* La esfera muestra la hora de inicio con AM/PM y el título en la línea inferior. Al tocar el recordatorio se abre un detalle a pantalla completa con el tiempo restante, la hora de fin y la ubicación cuando está disponible. Los eventos de día completo tienen su propia indicación.
+
 ## 2026-12-01 — Fluidez al deslizar entre esfera y Ajustes
 
 * El motor gráfico dibuja en un búfer mientras el segundo núcleo envía el anterior al panel. El envío alterna dos franjas de memoria interna y conserva la ventana vertical de cada franja.
