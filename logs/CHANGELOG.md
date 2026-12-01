@@ -6,6 +6,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Intervalo y lista de reuniones
+
+* La esfera muestra el inicio y el fin en una línea. Cuando hay varias citas aparece «Ver agenda» con la cantidad. El detalle permite recorrer hasta cinco eventos en orden con un separador entre ellos y oculta los que ya terminaron.
+
 ## 2026-12-01 — Recordatorio de Calendar en formato de 12 horas
 
 * La esfera muestra la hora de inicio con AM/PM y el título en la línea inferior. Al tocar el recordatorio se abre un detalle a pantalla completa con el tiempo restante, la hora de fin y la ubicación cuando está disponible. Los eventos de día completo tienen su propia indicación.

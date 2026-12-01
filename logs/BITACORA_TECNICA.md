@@ -254,6 +254,13 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #014 — 2026-12-01. Intervalos y varias citas en la agenda
+
+* El usuario confirmó la lectura del recordatorio anterior en formato de 12 horas. Se añadió el intervalo completo a la esfera y al detalle, con una lista vertical y un separador entre citas. El botón «Cerrar» queda fuera del área que se desplaza.
+* Se comprobó el ancho de los intervalos con las métricas de las fuentes de la placa y se verificó la escritura por COM5. Tras arrancar, el reloj registró «Agenda recibida» y «Agenda actualizada». El puente devolvió dos citas vigentes al consultarlo desde el PC.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown
