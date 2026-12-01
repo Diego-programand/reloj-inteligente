@@ -1,3 +1,4 @@
+#include <Preferences.h>
 /**
  * @file ui_manager.cpp
  * @brief Implementación de LVGL con Watchface Principal (Pantalla 1) y Ajustes Simplificados (Pantalla 2).
@@ -47,6 +48,25 @@ static void applyHardwareVolume(uint8_t volumePct) {
     Wire.write(0x32);
     Wire.write(regVal);
     Wire.endTransmission();
+}
+
+static Preferences settings;
+static bool settingsAvailable = false;
+static uint8_t savedBrightness;
+static uint8_t savedVolume;
+
+static void saveSliderOnRelease(lv_event_t *event) {
+    if (!settingsAvailable) return;
+    const bool brightness = lv_event_get_target(event) == sliderBright;
+    uint8_t &saved = brightness ? savedBrightness : savedVolume;
+    uint8_t value = brightness ? hal_display_get_brightness() : currentVolumePct;
+    if (value == saved) return;
+    if (settings.putUChar(brightness ? "brightness" : "volume", value) == 1) {
+        saved = value;
+        Serial.printf("[AJUSTES] Guardado %s=%u\n", brightness ? "brillo" : "volumen", value);
+    } else {
+        Serial.println("[AJUSTES] Fallo al guardar en memoria");
+    }
 }
 
 static void lvgl_flush_cb(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *color_p) {
@@ -182,6 +202,7 @@ static void build_ui() {
     lv_slider_set_range(sliderBright, 15, 255);
     lv_slider_set_value(sliderBright, hal_display_get_brightness(), LV_ANIM_OFF);
     lv_obj_add_event_cb(sliderBright, slider_brightness_event_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_add_event_cb(sliderBright, saveSliderOnRelease, LV_EVENT_RELEASED, nullptr);
 
     // --- Bloque 2: Volumen (Y = 210..328, alto = 118 px) ---
     lv_obj_t *cardVol = create_clean_card(tileSettings, 210, 118);
@@ -203,6 +224,7 @@ static void build_ui() {
     lv_slider_set_range(sliderVolume, 0, 100);
     lv_slider_set_value(sliderVolume, currentVolumePct, LV_ANIM_OFF);
     lv_obj_add_event_cb(sliderVolume, slider_volume_event_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_add_event_cb(sliderVolume, saveSliderOnRelease, LV_EVENT_RELEASED, nullptr);
 
     // --- Bloque 3: Batería (Y = 346..460, alto = 114 px) ---
     lv_obj_t *cardBatt = create_clean_card(tileSettings, 346, 114);
@@ -257,6 +279,17 @@ bool ui_manager_init() {
     indevDrv.read_cb = lvgl_touch_read_cb;
     lv_indev_drv_register(&indevDrv);
 
+    settingsAvailable = settings.begin("reloj-ui", false);
+    savedBrightness = hal_display_get_brightness();
+    savedVolume = currentVolumePct;
+    if (settingsAvailable) {
+        uint8_t brightness = settings.getUChar("brightness", savedBrightness);
+        uint8_t volume = settings.getUChar("volume", savedVolume);
+        if (brightness >= 15) savedBrightness = brightness;
+        if (volume <= 100) savedVolume = volume;
+    }
+    hal_display_set_brightness(savedBrightness);
+    applyHardwareVolume(savedVolume);
     build_ui();
     return true;
 }

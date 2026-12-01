@@ -1,24 +1,3 @@
-/**
- * @file calendar_service.cpp
- * @brief Implementación del servicio de agenda (Google Calendar HTTPS + PSRAM + Mock Data).
- *
- * EXPLICACIÓN TÉCNICA PARA EL DESARROLLADOR:
- * ------------------------------------------
- * - ¿Por qué seguimos redirecciones HTTP 302 (`HTTPC_STRICT_FOLLOW_REDIRECTS`)?
- *   Cuando el reloj hace una petición a `https://script.google.com/macros/s/.../exec`,
- *   el servidor principal de Google ejecuta nuestro script y responde con un código HTTP 302
- *   ("Moved Temporarily"), indicando que el JSON final está listo para recogerse en una
- *   dirección temporal de `https://script.googleusercontent.com/...`.
- *   Con `HTTPC_STRICT_FOLLOW_REDIRECTS`, la librería `HTTPClient` sigue ese desvío
- *   automáticamente de forma transparente.
- *
- * - ¿Por qué alojamos el JSON en la memoria Octal PSRAM (`MALLOC_CAP_SPIRAM`)?
- *   El procesador ESP32-S3 tiene ~512 KB de memoria interna rápida (SRAM) y 8 MB de
- *   memoria externa (Octal PSRAM). Descargar textos de internet y construir árboles JSON
- *   crea y destruye bloques de memoria dinámicamente. Al hacerlo dentro de los 8 MB de PSRAM,
- *   mantenemos la SRAM interna intacta y sin fragmentación para el sistema y el motor LVGL.
- */
-
 #include "calendar_service.h"
 
 #include <WiFi.h>
@@ -26,6 +5,10 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <esp_heap_caps.h>
+#include <sys/time.h>
+#include <new>
+#include <tuple>
+#include "config/google_roots.h"
 #include <string.h>
 
 // ============================================================================
@@ -55,7 +38,7 @@ static bool evaluateRealSecretsConfig() {
     if (strstr(GCAL_WEBHOOK_URL, "TU_DEPLOYMENT_ID") != nullptr) {
         return false;
     }
-    return true;
+    return String(GCAL_WEBHOOK_URL).startsWith("https://script.google.com/macros/s/");
 #endif
 }
 
@@ -99,12 +82,19 @@ static SpiRamJsonAllocator psramJsonAllocator;
 // ============================================================================
 static CalendarEvent cachedEvents[CALENDAR_MAX_EVENTS];
 static size_t cachedEventCount       = 0;
-static bool usingMockData            = true;
-static uint32_t syncVersion          = 0;
-static uint32_t lastSyncAttemptMs    = 0;
-static bool serviceInitialized       = false;
-static bool pendingInitialRealSync   = false;
-static uint32_t bootTimestampMs      = 0;
+struct CalendarReply {
+    CalendarEvent events[CALENDAR_MAX_EVENTS];
+    size_t count;
+    uint32_t serverTime;
+    bool ok;
+};
+
+static QueueHandle_t replies = nullptr;
+static bool syncing = false;
+static bool firstRequest = true;
+static const char *statusText = "Agenda sin configurar";
+static uint32_t syncVersion = 0;
+static uint32_t lastSyncAttemptMs = 0;
 
 // ============================================================================
 // 4. UTILIDADES DE TEXTO Y CONVERSIÓN DE FECHA/HORA (RTC PCF85063 <-> UNIX UTC)
@@ -295,311 +285,177 @@ void calendar_service_format_time_12h(uint32_t unixUtc, char *outBuf, size_t out
     snprintf(outBuf, outBufSize, "%02u:%02u %s", h12, min, ampm);
 }
 
-// ============================================================================
-// 5. GENERADOR DEFENSIVO DE MOCK DATA EJECUTIVA (RELATIVA AL RTC PCF85063)
-// ============================================================================
-
-static void populateExecutiveMockData(const char *reasonMsg) {
-    uint32_t nowUnix = calendar_service_now_unix();
-    if (!nowUnix) {
-        cachedEventCount = 0;
-        usingMockData = true;
-        ++syncVersion;
-        return;
+// HTTPClient elimina el formato de transferencia por partes antes de escribir aquí.
+class CalendarBody : public Stream {
+public:
+    char bytes[4096];
+    size_t used = 0;
+    size_t write(const uint8_t *data, size_t size) override {
+        if (size > sizeof(bytes) - used) return 0;
+        memcpy(bytes + used, data, size);
+        used += size;
+        return size;
     }
-    // Redondear al minuto exacto para que las horas de inicio luzcan limpias (segundos = 00)
-    uint32_t baseMinUnix = (nowUnix / 60UL) * 60UL;
+    size_t write(uint8_t byte) override { return write(&byte, 1); }
+    int available() override { return 0; }
+    int read() override { return -1; }
+    int peek() override { return -1; }
+    void flush() override {}
+};
 
-    memset(cachedEvents, 0, sizeof(cachedEvents));
-
-    // Evento 1: Inicia en +20 minutos, duración 45 minutos
-    strncpy(cachedEvents[0].id, "mock_ev_01", sizeof(cachedEvents[0].id) - 1);
-    strncpy(cachedEvents[0].title, "Reunion de Estrategia", sizeof(cachedEvents[0].title) - 1);
-    strncpy(cachedEvents[0].location, "Sala Juntas B", sizeof(cachedEvents[0].location) - 1);
-    cachedEvents[0].startUnix = baseMinUnix + (20UL * 60UL);
-    cachedEvents[0].endUnix   = cachedEvents[0].startUnix + (45UL * 60UL);
-    cachedEvents[0].allDay    = false;
-    cachedEvents[0].valid     = true;
-
-    // Evento 2: Inicia en +2 horas (120 min), duración 60 minutos
-    strncpy(cachedEvents[1].id, "mock_ev_02", sizeof(cachedEvents[1].id) - 1);
-    strncpy(cachedEvents[1].title, "Revision de Arquitectura", sizeof(cachedEvents[1].title) - 1);
-    strncpy(cachedEvents[1].location, "Google Meet", sizeof(cachedEvents[1].location) - 1);
-    cachedEvents[1].startUnix = baseMinUnix + (120UL * 60UL);
-    cachedEvents[1].endUnix   = cachedEvents[1].startUnix + (60UL * 60UL);
-    cachedEvents[1].allDay    = false;
-    cachedEvents[1].valid     = true;
-
-    // Evento 3: Inicia en +4 horas (240 min), duración 45 minutos
-    strncpy(cachedEvents[2].id, "mock_ev_03", sizeof(cachedEvents[2].id) - 1);
-    strncpy(cachedEvents[2].title, "Comite Ejecutivo Q4", sizeof(cachedEvents[2].title) - 1);
-    strncpy(cachedEvents[2].location, "Torre Central P8", sizeof(cachedEvents[2].location) - 1);
-    cachedEvents[2].startUnix = baseMinUnix + (240UL * 60UL);
-    cachedEvents[2].endUnix   = cachedEvents[2].startUnix + (45UL * 60UL);
-    cachedEvents[2].allDay    = false;
-    cachedEvents[2].valid     = true;
-
-    cachedEventCount = 3;
-    usingMockData    = true;
-    syncVersion++;
-
-    Serial.println("------------------------------------------------------------");
-    Serial.printf("[CALENDAR] MODO DEMO (MOCK DATA) ACTIVO: %s\n", reasonMsg ? reasonMsg : "Sin credenciales");
-    for (size_t i = 0; i < cachedEventCount; i++) {
-        char startStr[16];
-        char endStr[16];
-        calendar_service_format_time_12h(cachedEvents[i].startUnix, startStr, sizeof(startStr));
-        calendar_service_format_time_12h(cachedEvents[i].endUnix, endStr, sizeof(endStr));
-        Serial.printf("  * [%u] %s - %s | %s (%s)\n",
-                      (unsigned)(i + 1), startStr, endStr,
-                      cachedEvents[i].title, cachedEvents[i].location);
-    }
-    Serial.println("------------------------------------------------------------");
+// Este SDK comprueba la firma y el nombre del servidor, pero se compiló sin
+// MBEDTLS_HAVE_TIME_DATE. Validamos la vigencia antes de que HTTP envíe la URL.
+static auto certificateDate(const mbedtls_x509_time &date)
+    -> std::tuple<int, int, int, int, int, int> {
+    return std::make_tuple(date.year, date.mon, date.day, date.hour, date.min, date.sec);
 }
 
-// ============================================================================
-// 6. CICLO DE SINCRONIZACIÓN WI-FI ULTRA-EFICIENTE + PARSEO EN PSRAM
-// ============================================================================
+class CalendarClient : public WiFiClientSecure {
+public:
+    int connect(const char *host, uint16_t port, int32_t timeout) override {
+        if (!WiFiClientSecure::connect(host, port, timeout)) return 0;
+        time_t now = time(nullptr);
+        struct tm utc = {};
+        const mbedtls_x509_crt *peer = getPeerCertificate();
+        if (peer && gmtime_r(&now, &utc)) {
+            const auto today = std::make_tuple(utc.tm_year + 1900, utc.tm_mon + 1,
+                utc.tm_mday, utc.tm_hour, utc.tm_min, utc.tm_sec);
+            for (; peer; peer = peer->next) {
+                if (today < certificateDate(peer->valid_from) || today > certificateDate(peer->valid_to)) break;
+            }
+            if (!peer) return 1;
+        }
+        stop();
+        return 0;
+    }
+};
 
-static void shutdownWiFiRadioImmediately() {
-    WiFi.disconnect(true, true);
-    WiFi.mode(WIFI_OFF);
+static bool downloadAgenda(CalendarReply &reply, CalendarBody &body) {
+    CalendarClient client;
+    client.setCACert(GOOGLE_ROOTS);
+    client.setHandshakeTimeout(5);
+    String url = GCAL_WEBHOOK_URL;
+    for (unsigned hop = 0; hop < 3; ++hop) {
+        HTTPClient http;
+        http.setConnectTimeout(5000);
+        http.setTimeout(5000);
+        if (!http.begin(client, url)) return false;
+        int code = http.GET();
+        if (code == HTTP_CODE_FOUND || code == HTTP_CODE_SEE_OTHER || code == HTTP_CODE_MOVED_PERMANENTLY) {
+            url = http.getLocation();
+            http.end();
+            client.stop();
+            if (!url.startsWith("https://script.googleusercontent.com/")) return false;
+            continue;
+        }
+        if (code != HTTP_CODE_OK || http.getSize() > (int)sizeof(body.bytes)) return false;
+        if (http.writeToStream(&body) <= 0) return false;
+        JsonDocument doc(&psramJsonAllocator);
+        if (deserializeJson(doc, body.bytes, body.used) ||
+            strcmp(doc["status"] | "", "ok") != 0 || !doc["events"].is<JsonArray>()) return false;
+        reply.serverTime = doc["server_time"] | 0UL;
+        for (JsonObject ev : doc["events"].as<JsonArray>()) {
+            if (reply.count == CALENDAR_MAX_EVENTS) break;
+            uint32_t start = ev["start"] | 0UL;
+            uint32_t end = ev["end"] | 0UL;
+            if (!start || end <= start) continue;
+            CalendarEvent &slot = reply.events[reply.count++];
+            sanitizeUtf8ToAscii(ev["id"] | "", slot.id, sizeof(slot.id));
+            sanitizeUtf8ToAscii(ev["title"] | "Evento", slot.title, sizeof(slot.title));
+            sanitizeUtf8ToAscii(ev["loc"] | "", slot.location, sizeof(slot.location));
+            slot.startUnix = start;
+            slot.endUnix = end;
+            slot.allDay = ev["all_day"] | false;
+            slot.valid = true;
+        }
+        return true;
+    }
+    return false;
 }
 
-bool calendar_service_sync_now() {
-    lastSyncAttemptMs = millis();
-
-    // 1. Verificar si existen secretos reales configurados en wifi_secrets.h
-    if (!CALENDAR_HAS_REAL_SECRETS) {
-        shutdownWiFiRadioImmediately();
-        populateExecutiveMockData("Credenciales de plantilla o sin wifi_secrets.h");
-        return false;
-    }
-
-    Serial.println("\n============================================================");
-    Serial.printf("[CALENDAR] Iniciando rafaga Wi-Fi (Timeout max: %lu ms)...\n", CALENDAR_WIFI_TIMEOUT_MS);
-    Serial.printf("[CALENDAR] Conectando a SSID: '%s'\n", WIFI_SSID);
-
-    // 2. Encender radio Wi-Fi en modo estación (cliente) con timeout estricto de 5 segundos
+static void downloadTask(void *) {
+    CalendarReply reply = {};
+    WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-    uint32_t wifiStartMs = millis();
-    while (WiFi.status() != WL_CONNECTED && (millis() - wifiStartMs < CALENDAR_WIFI_TIMEOUT_MS)) {
-        delay(100);
-    }
-
-    if (WiFi.status() != WL_CONNECTED) {
-        Serial.printf("[CALENDAR] Timeout Wi-Fi (%lu ms). Apagando radio de inmediato.\n",
-                      millis() - wifiStartMs);
-        shutdownWiFiRadioImmediately();
-
-        if (cachedEventCount == 0 || usingMockData) {
-            populateExecutiveMockData("Timeout de conexion Wi-Fi (5s)");
+    const uint32_t start = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < CALENDAR_WIFI_TIMEOUT_MS) delay(50);
+    if (WiFi.status() == WL_CONNECTED) {
+        if (time(nullptr) < 1700000000) {
+            configTime(0, 0, "time.google.com", "pool.ntp.org");
+            struct tm localTime;
+            getLocalTime(&localTime, 5000);
         }
-        return false;
-    }
-
-    Serial.printf("[CALENDAR] Wi-Fi conectado en %lu ms (IP: %s).\n",
-                  millis() - wifiStartMs, WiFi.localIP().toString().c_str());
-
-    // 3. Reservar búfer de descarga en la memoria Octal PSRAM (8 MB)
-    const size_t PSRAM_HTTP_BUF_SIZE = 4096;
-    char *psramHttpBuffer = static_cast<char *>(
-        heap_caps_malloc(PSRAM_HTTP_BUF_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
-    );
-    if (!psramHttpBuffer) {
-        psramHttpBuffer = static_cast<char *>(malloc(PSRAM_HTTP_BUF_SIZE));
-    }
-    if (!psramHttpBuffer) {
-        Serial.println("[CALENDAR] Error critico: sin memoria para bufer HTTPS. Apagando Wi-Fi.");
-        shutdownWiFiRadioImmediately();
-        return false;
-    }
-    psramHttpBuffer[0] = '\0';
-
-    // 4. Realizar petición HTTPS GET siguiendo redirección HTTP 302 de Google Apps Script
-    int httpCode = -1;
-    size_t payloadLen = 0;
-    {
-        WiFiClientSecure secureClient;
-        secureClient.setInsecure(); // Cifrado TLS activo sin almacenar cadena raíz CA pesada en Flash
-
-        HTTPClient http;
-        http.setTimeout(5000);
-        // OBLIGATORIO: Seguir el desvío HTTP 302 de script.google.com -> script.googleusercontent.com
-        http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-
-        if (http.begin(secureClient, GCAL_WEBHOOK_URL)) {
-            http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-            httpCode = http.GET();
-
-            if (httpCode == HTTP_CODE_OK) {
-                String responseBody = http.getString();
-                payloadLen = responseBody.length();
-                size_t copyLen = (payloadLen < (PSRAM_HTTP_BUF_SIZE - 1))
-                                 ? payloadLen
-                                 : (PSRAM_HTTP_BUF_SIZE - 1);
-                memcpy(psramHttpBuffer, responseBody.c_str(), copyLen);
-                psramHttpBuffer[copyLen] = '\0';
-            }
-            http.end();
-        }
-    }
-
-    // 5. Apagar la antena Wi-Fi DE INMEDIATO tras cerrar el socket HTTP (antes de parsear)
-    shutdownWiFiRadioImmediately();
-    Serial.println("[CALENDAR] Radio Wi-Fi apagada (WIFI_OFF) para proteger bateria.");
-
-    if (httpCode != HTTP_CODE_OK || payloadLen == 0) {
-        Serial.printf("[CALENDAR] Error HTTP GET (codigo: %d). Conservando/cargando respaldo.\n", httpCode);
-        heap_caps_free(psramHttpBuffer);
-        if (cachedEventCount == 0) {
-            populateExecutiveMockData("Error en respuesta HTTPS de Google Script");
-        }
-        return false;
-    }
-
-    // 6. Parsear el documento JSON alojando sus nodos en la Octal PSRAM (MALLOC_CAP_SPIRAM)
-    JsonDocument doc(&psramJsonAllocator);
-    DeserializationError jsonErr = deserializeJson(doc, psramHttpBuffer);
-    heap_caps_free(psramHttpBuffer);
-    psramHttpBuffer = nullptr;
-
-    if (jsonErr) {
-        Serial.printf("[CALENDAR] Error al parsear JSON en PSRAM: %s\n", jsonErr.c_str());
-        if (cachedEventCount == 0) {
-            populateExecutiveMockData("JSON invalido recibido del puente");
-        }
-        return false;
-    }
-
-    const char *statusStr = doc["status"] | "error";
-    if (strcmp(statusStr, "ok") != 0) {
-        const char *errMsg = doc["message"] | "Estado distinto de ok";
-        Serial.printf("[CALENDAR] El puente Google Apps Script reporto error: %s\n", errMsg);
-        if (cachedEventCount == 0) {
-            populateExecutiveMockData(errMsg);
-        }
-        return false;
-    }
-
-    // 7. Sincronizar opcionalmente el chip RTC PCF85063 con el server_time atómico de Google
-    uint32_t serverTimeUtc = doc["server_time"] | 0UL;
-    if (serverTimeUtc > 1700000000UL) {
-        uint32_t currentRtcUtc = calendar_service_now_unix();
-        int64_t diffSec = (int64_t)serverTimeUtc - (int64_t)currentRtcUtc;
-        if (diffSec < 0) diffSec = -diffSec;
-
-        if (diffSec > 2) {
-            WatchDateTime googleLocalDt = calendar_service_unix_to_datetime(serverTimeUtc);
-            if (googleLocalDt.valid && hal_rtc_set_time(googleLocalDt)) {
-                Serial.printf("[CALENDAR] RTC PCF85063 ajustado con server_time Google (UTC-5): "
-                              "%04u-%02u-%02u %02u:%02u:%02u\n",
-                              googleLocalDt.year, googleLocalDt.month, googleLocalDt.day,
-                              googleLocalDt.hour, googleLocalDt.minute, googleLocalDt.second);
+        if (time(nullptr) >= 1700000000) {
+            CalendarBody *body = new (std::nothrow) CalendarBody;
+            if (body) {
+                reply.ok = downloadAgenda(reply, *body);
+                delete body;
             }
         }
     }
-
-    // 8. Extraer el arreglo de eventos hacia la estructura compacta en memoria
-    memset(cachedEvents, 0, sizeof(cachedEvents));
-    cachedEventCount = 0;
-
-    JsonArray eventsArr = doc["events"].as<JsonArray>();
-    if (!eventsArr.isNull()) {
-        for (JsonObject evObj : eventsArr) {
-            if (cachedEventCount >= CALENDAR_MAX_EVENTS) {
-                break;
-            }
-
-            uint32_t startEpoch = evObj["start"] | 0UL;
-            uint32_t endEpoch   = evObj["end"]   | 0UL;
-            if (startEpoch == 0 || endEpoch == 0) {
-                continue;
-            }
-
-            CalendarEvent &slot = cachedEvents[cachedEventCount];
-            sanitizeUtf8ToAscii(evObj["id"]    | "gcal_ev", slot.id, sizeof(slot.id));
-            sanitizeUtf8ToAscii(evObj["title"] | "Evento",  slot.title, sizeof(slot.title));
-            sanitizeUtf8ToAscii(evObj["loc"]   | "",        slot.location, sizeof(slot.location));
-            slot.startUnix = startEpoch;
-            slot.endUnix   = endEpoch;
-            slot.allDay    = evObj["all_day"] | false;
-            slot.valid     = true;
-
-            cachedEventCount++;
-        }
-    }
-
-    usingMockData = false;
-    syncVersion++;
-
-    Serial.printf("[CALENDAR] Sincronizacion HTTPS exitosa: %u eventos reales cargados.\n",
-                  (unsigned)cachedEventCount);
-    for (size_t i = 0; i < cachedEventCount; i++) {
-        char startStr[16];
-        char endStr[16];
-        calendar_service_format_time_12h(cachedEvents[i].startUnix, startStr, sizeof(startStr));
-        calendar_service_format_time_12h(cachedEvents[i].endUnix, endStr, sizeof(endStr));
-        Serial.printf("  * [%u] %s - %s | %s (%s)\n",
-                      (unsigned)(i + 1), startStr, endStr,
-                      cachedEvents[i].title, cachedEvents[i].location);
-    }
-    Serial.println("============================================================\n");
-    return true;
+    WiFi.disconnect(true, false);
+    WiFi.mode(WIFI_OFF);
+    xQueueSend(replies, &reply, 0);
+    vTaskDelete(nullptr);
 }
 
-// ============================================================================
-// 7. CONSULTA DEL PRÓXIMO EVENTO Y FUNCIONES PÚBLICAS PARA LA INTERFAZ LVGL
-// ============================================================================
-
 void calendar_service_init() {
-    if (serviceInitialized) {
-        return;
-    }
-    serviceInitialized = true;
-    bootTimestampMs    = millis();
-    lastSyncAttemptMs  = millis();
-
-    // Asegurar que la antena Wi-Fi arranque apagada para proteger la batería
     WiFi.mode(WIFI_OFF);
-
     if (CALENDAR_HAS_REAL_SECRETS) {
-        // Cargamos respaldo inicial sin bloquear el encendido de la pantalla AMOLED
-        // y programamos la primera sincronización real unos segundos después del arranque.
-        populateExecutiveMockData("Respaldo inicial pre-sincronizacion Wi-Fi");
-        pendingInitialRealSync = true;
-    } else {
-        populateExecutiveMockData("Modo Demo (config/wifi_secrets.h no configurado)");
-        pendingInitialRealSync = false;
+        replies = xQueueCreate(1, sizeof(CalendarReply));
+        statusText = replies ? "Agenda pendiente" : "Agenda sin actualizar";
     }
+    lastSyncAttemptMs = millis();
+}
+
+void calendar_service_sync_now() {
+    if (!replies || syncing) return;
+    lastSyncAttemptMs = millis();
+    firstRequest = false;
+    uint32_t rtc = calendar_service_now_unix();
+    if (rtc) {
+        timeval now = {static_cast<time_t>(rtc), 0};
+        settimeofday(&now, nullptr);
+    }
+    syncing = xTaskCreate(downloadTask, "calendar", 10240, nullptr, 1, nullptr) == pdPASS;
+    statusText = syncing ? "Actualizando agenda" : "Agenda sin actualizar";
+    ++syncVersion;
+    Serial.println(statusText);
 }
 
 void calendar_service_loop() {
-    if (!serviceInitialized) {
-        calendar_service_init();
+    if (!replies) return;
+    CalendarReply reply;
+    if (syncing && xQueueReceive(replies, &reply, 0) == pdTRUE) {
+        syncing = false;
+        statusText = "Agenda sin actualizar";
+        if (reply.ok) {
+            memcpy(cachedEvents, reply.events, sizeof(cachedEvents));
+            cachedEventCount = reply.count;
+            statusText = cachedEventCount ? "Agenda actualizada" : "Sin eventos proximos";
+            if (reply.serverTime > 1700000000UL) {
+                int64_t delta = (int64_t)reply.serverTime - calendar_service_now_unix();
+                if (delta > 2 || delta < -2) hal_rtc_set_time(calendar_service_unix_to_datetime(reply.serverTime));
+            }
+        }
+        ++syncVersion;
+        Serial.println(reply.ok ? "[CALENDAR] Agenda recibida" : "[CALENDAR] Fallo de red o de respuesta");
     }
-
-    // Si hay credenciales reales, ejecutar la primera sincronización 3 segundos después
-    // de arrancar para que la pantalla AMOLED se encienda al instante sin esperas.
-    if (pendingInitialRealSync && (millis() - bootTimestampMs >= 3000UL)) {
-        pendingInitialRealSync = false;
+    if (millis() - lastSyncAttemptMs >= (firstRequest ? 3000UL : CALENDAR_SYNC_INTERVAL_MS))
         calendar_service_sync_now();
-        return;
-    }
-
-    // Sincronización periódica cada 30 minutos
-    if (millis() - lastSyncAttemptMs >= CALENDAR_SYNC_INTERVAL_MS) {
-        calendar_service_sync_now();
-    }
 }
+
+const char *calendar_service_status() { return statusText; }
 
 bool calendar_service_get_next_event(CalendarEvent &outEvent,
                                      int32_t &outMinutesUntilStart,
                                      bool &outIsOngoing) {
-    if (!serviceInitialized) {
-        calendar_service_init();
+    if (!cachedEventCount) {
+        outEvent = {};
+        outMinutesUntilStart = -1;
+        outIsOngoing = false;
+        return false;
     }
 
     uint32_t nowUnix = calendar_service_now_unix();
@@ -623,16 +479,6 @@ bool calendar_service_get_next_event(CalendarEvent &outEvent,
         }
         if (!bestCandidate || ev.startUnix < bestCandidate->startUnix) {
             bestCandidate = &ev;
-        }
-    }
-
-    // Si estamos en Modo Demo (Mock Data) y todos los eventos de prueba ya expiraron,
-    // regeneramos automáticamente la agenda ejecutiva relativa a la hora actual del RTC.
-    if (!bestCandidate && usingMockData) {
-        populateExecutiveMockData("Renovacion automatica de ciclo Demo");
-        nowUnix = calendar_service_now_unix();
-        if (cachedEventCount > 0 && cachedEvents[0].valid) {
-            bestCandidate = &cachedEvents[0];
         }
     }
 
@@ -666,12 +512,4 @@ size_t calendar_service_get_events(const CalendarEvent **outArray) {
         *outArray = cachedEvents;
     }
     return cachedEventCount;
-}
-
-bool calendar_service_is_using_mock() {
-    return usingMockData;
-}
-
-bool calendar_service_has_real_secrets() {
-    return CALENDAR_HAS_REAL_SECRETS;
 }

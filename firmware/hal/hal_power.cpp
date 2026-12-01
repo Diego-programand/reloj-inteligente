@@ -63,6 +63,11 @@ bool hal_power_init(TwoWire &wirePort) {
     pmu.setChargeTargetVoltage(XPOWERS_AXP2101_CHG_VOL_4V2);
 
     // 7. Preparar la detección del botón físico PWR por registro I2C (sin usar GPIO 35)
+    // El gestor puede arrancar desde la batería aunque el procesador esté apagado.
+    pmu.setPowerKeyPressOnTime(XPOWERS_POWERON_1S);
+    pmu.setPowerKeyPressOffTime(XPOWERS_POWEROFF_4S);
+    pmu.setLongPressPowerOFF();
+    pmu.enableLongPressShutdown();
     pmu.disableIRQ(XPOWERS_AXP2101_ALL_IRQ);
     pmu.clearIrqStatus();
     pmu.enableIRQ(

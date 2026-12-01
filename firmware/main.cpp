@@ -52,7 +52,7 @@ void scanI2CBus() {
     Serial.println("============================================================\n");
 }
 
-void updateAndPrintStatus() {
+void updateAndPrintStatus(bool printReport = true) {
     WatchDateTime dt = hal_rtc_get_time();
     WatchPowerStatus st = hal_power_get_status();
 
@@ -61,6 +61,7 @@ void updateAndPrintStatus() {
         ui_manager_update_power(st);
     }
 
+    if (!printReport) return;
     if (dt.valid) {
         Serial.printf("[RELOJ] %04u-%02u-%02u %02u:%02u:%02u", dt.year, dt.month, dt.day,
                       dt.hour, dt.minute, dt.second);
@@ -83,10 +84,9 @@ void printSystemReport() {
                   ESP.getPsramSize() / 1024, ESP.getFreePsram() / 1024);
     Serial.printf("  * Reloj Hardware   : PCF85063 RTC activo en 0x51\n");
     Serial.printf("  * Despertar Tactil : Tap-to-Wake ACTIVO + Boton PWR\n");
-    Serial.printf("  * Google Calendar  : %s\n",
-                  calendar_service_is_using_mock()
-                      ? "Modo Demo (Mock Data)"
-                      : "Credenciales Wi-Fi activas");
+    Serial.printf("  * Google Calendar  : %s\n", calendar_service_status());
+    Serial.printf("  * Ajustes          : brillo %u/255, volumen %u%%\n",
+                  hal_display_get_brightness(), ui_manager_get_volume());
 
     float faceUpG;
     if (hal_imu_read_tilt(faceUpG)) Serial.printf("  * Sensor de muneca : %.2f g (eje de pantalla)\n", faceUpG);
@@ -136,7 +136,7 @@ void setup() {
     ui_manager_update_time(hal_rtc_get_time());
     ui_manager_update_power(hal_power_get_status());
 
-    printSystemReport();
+    if (Serial) printSystemReport();
     lastClockTickMs = millis();
     lastTelemetryMs = millis();
 }
@@ -152,7 +152,7 @@ void loop() {
     if (hal_display_is_on()) {
         ui_manager_loop();
 
-        if (millis() - lastClockTickMs >= 250) {
+        if (millis() - lastClockTickMs >= 1000) {
             lastClockTickMs = millis();
             ui_manager_update_time(hal_rtc_get_time());
         }
@@ -192,19 +192,17 @@ void loop() {
         } else if (line.startsWith("T") || line.startsWith("t")) {
             line.setCharAt(0, 'T');
             if (time_sync_from_serial_string(line)) {
-                if (calendar_service_is_using_mock()) {
-                    calendar_service_sync_now();
-                }
                 ui_manager_update_time(hal_rtc_get_time());
             }
         }
     }
 
-    // G. Actualizar telemetría cada 3 segundos
-    if (millis() - lastTelemetryMs >= 3000) {
+    // Sin monitor USB, solo actualizar la batería mientras se pueda ver en pantalla.
+    const bool monitorOpen = Serial;
+    const uint32_t statusInterval = monitorOpen ? 3000 : 15000;
+    if ((monitorOpen || hal_display_is_on()) && millis() - lastTelemetryMs >= statusInterval) {
         lastTelemetryMs = millis();
-        updateAndPrintStatus();
+        updateAndPrintStatus(monitorOpen);
     }
-
-    delay(5);
+    delay(hal_display_is_on() ? 5 : 20);
 }

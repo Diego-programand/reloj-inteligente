@@ -220,6 +220,18 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #011 — 2026-12-01. Batería, sincronización horaria, ajustes y Calendar
+
+* Referencia `6ff188e`. El medidor pasó de 67 % a 65 % durante la preparación, según dos lecturas en Ajustes sin cable. Fueron unos minutos, con manipulación del reloj. Se conservó la aplicación anterior en `backups/app-referencia-muneca-6ff188e.bin` para una comparación prolongada. SHA-256 `A88F1B7FD88839F674FCA1AAD74576DDC03B19D505673B6944E4C33E24739E57`.
+* En batería y con pantalla apagada se omiten los informes periódicos. Con la pantalla encendida se consulta la hora cada segundo y la batería cada 15 segundos. Un monitor USB recibe el informe cada tres segundos. El gesto, el toque y el botón siguen activos durante el reposo de pantalla. El gestor de energía programa PWR para apagar en cuatro segundos y encender en uno.
+* Arranque en batería. El usuario confirmó que el reloj se apagó por completo, dejó de responder al toque y volvió a mostrar la esfera al mantener PWR durante 1–2 segundos con el USB desconectado.
+* Regresión de fecha. Se enviaron el 5 de noviembre y el 5 de diciembre de 2026 a la misma hora. Las etiquetas de la esfera devolvieron «JUEVES 05 NOVIEMBRE» y «SABADO 05 DICIEMBRE». El monitor con `-SyncTime` restauró la hora de Windows y comprobó la lectura del chip el 1 de diciembre a las 15:38:56.
+* Persistencia. El usuario fijó brillo 50 % y volumen 90 %. Se leyeron 130/255 y 90 % antes de instalar la versión definitiva y los mismos valores tras el reinicio.
+* Agenda. Con una red de prueba inexistente, el diagnóstico USB respondió en 0,3 s mientras el intento seguía activo. La pantalla se apagó por inactividad a los 4,99 s del ensayo, antes de registrarse el fallo de red a los 5,03 s. Se verificaron desde el PC los certificados de los dos dominios de Apps Script usando únicamente las raíces incluidas en el proyecto.
+* Versión final instalada por COM5, con verificación de escritura y respuesta de los seis chips. SHA-256 `B0D301FC3D8FA1B7CE63A4CE6EB5E06FD747185947564E9B2EB537D066C87353`. Al arrancar indicó «Agenda sin configurar». Falta completar una sincronización de eventos desde la cuenta real y medir la autonomía durante una jornada comparable.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown

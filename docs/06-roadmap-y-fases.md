@@ -42,7 +42,7 @@ Para avanzar con velocidad y **cero errores acumulados**, construiremos el reloj
 - **Objetivo:** Convertir la placa en un reloj funcional y estético diseñado 100% a tu gusto.
 - **Tareas:**
   1. [x] Implementar `hal_rtc` para leer y guardar la fecha/hora en el chip **PCF85063** (`0x51`, codificación BCD y cálculo automático de día de la semana), manteniendo la hora incluso si se reinicia el procesador.
-  2. [x] Crear el módulo `time_sync` para sincronizar la hora por servidor NTP vía Wi-Fi (`UTC-5`), por puerto serie USB (`TYYYY-MM-DD HH:MM:SS` / `monitor_serial.ps1 -SyncTime`) o desde los botones táctiles del reloj.
+  2. [x] Crear el módulo `time_sync` para sincronizar la hora por servidor NTP vía Wi-Fi (`UTC-5`), por puerto serie USB (`TYYYY-MM-DD HH:MM:SS` / `monitor_serial.ps1 -SyncTime`).
   3. [x] Diseñar e implementar **`scr_watchface`**: esfera de reloj principal personalizada con anillo de progreso de segundos (`304 × 304` px), día y fecha en español, hora gigante (`montserrat_48`) con toque para alternar formato `24H` / `12H (AM/PM)` y tarjetas inferiores de batería y brillo/estado.
 - **Criterio de éxito:** El reloj muestra la hora exacta, conserva la hora al apagarse/reiniciarse y luce tu propio diseño visual en alta resolución. _(Completado en Entrada #006 de la Bitácora)._
 
@@ -54,7 +54,7 @@ Para avanzar con velocidad y **cero errores acumulados**, construiremos el reloj
 - [x] El firmware reconoce la transición de brazo bajo a posición de lectura. También conserva el encendido por toque y el botón lateral.
 - [x] La pantalla se apaga después de 20 segundos de inactividad. El procesador sigue ejecutando el programa.
 - [ ] Medir autonomía con batería y comprobar la conservación de la hora tras un apagado prolongado.
-- Las pruebas físicas y sus resultados se registran en la entrada #010 de la bitácora.
+- Las pruebas físicas y sus resultados se registran en las entradas #010 y #011 de la bitácora.
 
 ---
 
@@ -64,7 +64,7 @@ Para avanzar con velocidad y **cero errores acumulados**, construiremos el reloj
 - **Tareas:**
   1. **Deslizar hacia abajo:** Panel de control rápido (barra deslizante de brillo, nivel exacto de batería en mV/%, interruptor de Wi-Fi, modo linterna con pantalla blanca al 100%).
   2. **Deslizar hacia la izquierda/derecha:** Carrusel de utilidades hechas a tu medida (Cronómetro, Temporizador/Alarma con sonido por el altavoz `ES8311`, monitor de actividad/pasos).
-  3. Almacenamiento de preferencias (como el nivel de brillo favorito) en memoria no volátil (`Preferences / NVS`).
+  3. [x] Brillo y volumen se guardan al soltar sus controles y se recuperan al arrancar.
 
 ---
 
@@ -75,7 +75,7 @@ Para avanzar con velocidad y **cero errores acumulados**, construiremos el reloj
 > [`docs/07-analisis-integraciones/`](file:///G:/ITM/reloj-inteligente/docs/07-analisis-integraciones/00-resumen-ejecutivo-y-preferencias.md)
 
 - **Opciones analizadas y listas para implementar según las respuestas del usuario:**
-  - [x] **Pilar 1: Google Calendar & Timeline Ejecutivo — [COMPLETADO EN v0.8.0]:** Sincronización ligera vía Google Apps Script Webhook (`tools/google-apps-script/calendar_bridge.gs`), servicio `calendar_service` con ráfagas Wi-Fi (`WIFI_OFF` por defecto, JSON en Octal PSRAM y Modo Demo automático), próximo evento en Watchface bajo la fecha y modal emergente ejecutivo al tocar. *(Ver `docs/07-analisis-integraciones/01-google-calendar-y-timeline.md`)*.
+  - [x] **Pilar 1: Google Calendar & Timeline Ejecutivo — [COMPLETADO EN v0.8.0]:** Sincronización ligera vía Google Apps Script Webhook (`tools/google-apps-script/calendar_bridge.gs`), servicio `calendar_service` con ráfagas Wi-Fi (`WIFI_OFF` por defecto, lectura de datos en memoria externa, descarga en segundo plano y verificación del servidor), próximo evento en Watchface bajo la fecha y modal emergente ejecutivo al tocar. *(Ver `docs/07-analisis-integraciones/01-google-calendar-y-timeline.md`)*.
   - [ ] **Pilar 2: Agente de IA y Telegram en la Muñeca:** Micrófonos `ES7210` y altavoz `ES8311` con pulsador lateral para dictar notas, hacer preguntas a Google Gemini y recibir respuestas de texto/audio. *(Ver `docs/07-analisis-integraciones/02-agente-ia-telegram-y-voz.md`)*.
   - [ ] **Pilar 3: YouTube Music, Llamadas y Notificaciones (BLE):** Integración con la app de código abierto `Chronos` (pila NimBLE) para metadatos de canciones, botones multimedia, identificador de llamadas con opción de silenciar/colgar y notificaciones de Telegram/WhatsApp. *(Ver `docs/07-analisis-integraciones/03-youtube-music-llamadas-y-ble.md`)*.
   - [ ] **Pilar 4: Audio Offline y Tarjeta MicroSD:** Reproductor de música MP3/podcasts local directo al altavoz y grabadora de voz autónoma sin conexión a internet. *(Ver `docs/07-analisis-integraciones/04-audio-offline-y-microsd.md`)*.

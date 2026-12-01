@@ -6,6 +6,13 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Uso con batería, ajustes persistentes y agenda en segundo plano
+
+* El procesador espacia las consultas en reposo. La telemetría periódica por USB se emite cuando hay un monitor conectado. El botón PWR se configura para encender desde batería con una pulsación de un segundo y apagar con cuatro.
+* El monitor de Windows admite `-SyncTime` y confirma la fecha y hora leídas del chip. La esfera también se actualiza cuando cambia el mes o el año.
+* Brillo y volumen se guardan al soltar el control y vuelven a aplicarse al iniciar.
+* Calendar muestra el estado de configuración. La descarga se ejecuta aparte de la interfaz y comprueba la identidad del servidor antes de enviar la clave del puente.
+
 ## 2026-12-01 — Despertar por inclinación y recuperación de la hora
 
 * El reloj reconoce el paso de brazo bajo a posición de lectura con tres muestras consecutivas de cada postura.

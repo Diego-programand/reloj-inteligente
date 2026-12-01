@@ -109,6 +109,8 @@ Por seguridad profesional, **nunca** escribimos contraseñas de Wi-Fi ni tokens 
    * `WIFI_PASSWORD`: La contraseña de tu Wi-Fi.
    * `GCAL_WEBHOOK_URL`: La URL completa de tu script con `?key=TU_TOKEN` al final.
 
-### Protección automática y Modo Demo (Mock Data)
-* **Protección Git (`.gitignore`):** El archivo `firmware/config/wifi_secrets.h` está incluido en la lista negra de `.gitignore`. Así puedes hacer `git commit` con total tranquilidad sin riesgo de filtrar tu clave Wi-Fi ni tu token de calendario.
-* **Compilación sin errores (Modo Demo automático):** Si todavía no has creado `firmware/config/wifi_secrets.h` (o si dejas los valores de ejemplo por defecto), el firmware del reloj lo detecta automáticamente al compilar mediante la directiva `#if __has_include("config/wifi_secrets.h")`. En ese caso, en lugar de fallar, el reloj activa automáticamente el **Modo Demo (Mock Data)** mostrando eventos de demostración para que puedas probar la interfaz táctil AMOLED desde el primer minuto.
+### Qué verás en el reloj
+
+Sin configuración, la esfera muestra «Agenda sin configurar». Con la red y el enlace del script configurados, el reloj intenta actualizar la agenda al arrancar y cada 30 minutos. El comando `c` por USB solicita una actualización adicional. La pantalla sigue atendiendo el toque durante la conexión.
+
+El reloj verifica el certificado del servidor antes de enviar la clave. Admite el enlace HTTPS de `script.google.com/macros/s/` y las redirecciones HTTPS al servidor de contenido `script.googleusercontent.com`. Si falla la conexión, conserva los últimos eventos recibidos durante ese encendido. El archivo `firmware/config/wifi_secrets.h` está excluido de Git.

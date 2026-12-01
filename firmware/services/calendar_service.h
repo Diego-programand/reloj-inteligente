@@ -1,34 +1,3 @@
-/**
- * @file calendar_service.h
- * @brief Servicio de sincronización y gestión de agenda (Google Calendar vía HTTPS + Modo Demo).
- *
- * ¿CÓMO FUNCIONA LA AGENDA DENTRO DEL RELOJ INTELIGENTE?
- * ------------------------------------------------------
- * 1. ARQUITECTURA DE BAJO CONSUMO ("BURST WI-FI"):
- *    La antena Wi-Fi del procesador ESP32-S3 es el componente que más batería consume
- *    (alrededor de 150 a 250 mA cuando transmite). Si la dejáramos encendida todo el día,
- *    la batería del reloj se agotaría en pocas horas.
- *    Por eso usamos una técnica llamada "ráfaga" (Burst):
- *      - El reloj mantiene el Wi-Fi completamente apagado (`WIFI_OFF`) el 99.7% del tiempo.
- *      - Cada 30 minutos (o cuando lo pidas manualmente), enciende la antena Wi-Fi con un
- *        tiempo límite estricto de 5 segundos, descarga el resumen JSON desde nuestro puente
- *        de Google Apps Script, guarda los eventos en memoria y apaga la antena al instante.
- *
- * 2. USO DE LA MEMORIA OCTAL PSRAM (8 MB):
- *    Para evitar fragmentar la memoria interna principal del procesador (SRAM) al descargar
- *    y analizar (parsear) texto JSON desde internet, alojamos el búfer de descarga y el
- *    árbol de datos de `ArduinoJson` directamente en los 8 MB de memoria externa (`Octal PSRAM`,
- *    usando `MALLOC_CAP_SPIRAM`).
- *    Importante: La PSRAM se comunica internamente por el bus octal que ocupa el `GPIO 35`,
- *    el cual jamás tocamos por software.
- *
- * 3. MODO DEMO AUTOMÁTICO (DEFENSIVE MOCK DATA):
- *    Si aún no has creado el archivo `firmware/config/wifi_secrets.h` con tu clave Wi-Fi
- *    y tu URL de Google Apps Script (o si no hay conexión Wi-Fi cerca), el reloj NO falla
- *    ni deja la pantalla vacía: genera automáticamente una agenda ejecutiva de demostración
- *    calculada en tiempo real a partir de la hora actual del chip de reloj físico `PCF85063`.
- */
-
 #pragma once
 
 #include <Arduino.h>
@@ -62,32 +31,11 @@ struct CalendarEvent {
     bool valid;             // true si esta ranura contiene un evento activo/válido
 };
 
-/**
- * @brief Inicializa el servicio de calendario durante el `setup()` del reloj.
- *        Carga inmediatamente datos iniciales (Mock Data ejecutiva si no hay secretos
- *        configurados) sin bloquear el encendido visual de la pantalla AMOLED.
- */
+// El hilo principal aplica las respuestas a la interfaz y al reloj físico.
 void calendar_service_init();
-
-/**
- * @brief Bucle no bloqueante del servicio de calendario (llamar desde `loop()`).
- *        Verifica si han transcurrido 30 minutos desde la última sincronización
- *        (o si hay una primera sincronización pendiente tras arrancar) y ejecuta
- *        `calendar_service_sync_now()`.
- */
 void calendar_service_loop();
-
-/**
- * @brief Fuerza una sincronización inmediata con Google Calendar.
- *        - Enciende el Wi-Fi (`WIFI_STA`) con timeout estricto de 5 segundos.
- *        - Realiza petición HTTPS GET siguiendo redirecciones HTTP 302 (`HTTPC_STRICT_FOLLOW_REDIRECTS`).
- *        - Parsea el JSON en la memoria Octal PSRAM (`MALLOC_CAP_SPIRAM`).
- *        - Apaga de inmediato el módulo Wi-Fi (`WiFi.mode(WIFI_OFF)`).
- *        - Si no hay credenciales reales o falla la red y no hay caché previo,
- *          carga/actualiza la Mock Data ejecutiva relativa al reloj RTC PCF85063.
- * @return true si sincronizó eventos reales por HTTPS; false si usó/mantuvo respaldo local/Mock.
- */
-bool calendar_service_sync_now();
+void calendar_service_sync_now();
+const char *calendar_service_status();
 
 /**
  * @brief Obtiene el evento más próximo a ocurrir (o el que está ocurriendo en este instante)
@@ -115,18 +63,6 @@ uint32_t calendar_service_get_sync_version();
  * @return Cantidad de eventos válidos actualmente almacenados (0 a CALENDAR_MAX_EVENTS).
  */
 size_t calendar_service_get_events(const CalendarEvent **outArray);
-
-/**
- * @brief Indica si los eventos actuales en memoria provienen del Modo Demo (Mock Data).
- * @return true si está mostrando Mock Data; false si son eventos reales de Google Calendar.
- */
-bool calendar_service_is_using_mock();
-
-/**
- * @brief Indica si el firmware cuenta con credenciales reales configuradas en `config/wifi_secrets.h`.
- * @return true si `wifi_secrets.h` existe y no tiene los valores de plantilla por defecto.
- */
-bool calendar_service_has_real_secrets();
 
 /**
  * @brief Lee la hora local actual (`UTC-5`) desde el chip físico RTC `PCF85063` y la convierte

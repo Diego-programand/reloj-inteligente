@@ -39,7 +39,7 @@ static lv_obj_t *btnCloseModal      = nullptr;
 // Caché de estado para redibujar únicamente cuando cambia el minuto, el día o la agenda
 static int16_t  renderedHour           = -1;
 static int16_t  renderedMinute         = -1;
-static int16_t  renderedDay            = -1;
+static int32_t  renderedDate            = -1;
 static uint32_t renderedCalSyncVersion = 0xFFFFFFFFUL;
 
 // Nota técnica sobre tipografías LVGL v8.3:
@@ -147,24 +147,14 @@ static void updateModalContent(const CalendarEvent &ev, bool hasEvent, int32_t m
         return;
     }
 
-    bool isMock = calendar_service_is_using_mock();
-
     if (!hasEvent) {
-        lv_label_set_text(lblModalHeader,
-                          isMock ? ("AGENDA SIN EVENTOS " WATCH_SEP_DOT " DEMO") : "AGENDA SIN EVENTOS");
-        lv_label_set_text(lblModalTitle, "Sin eventos proximos");
-        lv_label_set_text(lblModalTimeRange, "Agenda libre para las proximas horas");
-        lv_label_set_text(lblModalLocation, "Ubicacion: ---");
+        lv_label_set_text(lblModalHeader, "AGENDA");
+        lv_label_set_text(lblModalTitle, calendar_service_status());
+        lv_label_set_text(lblModalTimeRange, "");
+        lv_label_set_text(lblModalLocation, "");
         return;
     }
-
-    if (isOngoing) {
-        lv_label_set_text(lblModalHeader,
-                          isMock ? ("EVENTO EN CURSO " WATCH_SEP_DOT " DEMO") : "EVENTO EN CURSO");
-    } else {
-        lv_label_set_text(lblModalHeader,
-                          isMock ? ("PROXIMO EVENTO " WATCH_SEP_DOT " DEMO") : "PROXIMO EVENTO");
-    }
+    lv_label_set_text(lblModalHeader, isOngoing ? "EVENTO EN CURSO" : "PROXIMO EVENTO");
 
     lv_label_set_text(lblModalTitle, (ev.title[0] != '\0') ? ev.title : "Evento sin titulo");
 
@@ -205,7 +195,7 @@ static void updateCalendarWidgets() {
 
     if (lblCalendarSummary) {
         if (!hasEvent) {
-            lv_label_set_text(lblCalendarSummary, "Sin eventos proximos");
+            lv_label_set_text(lblCalendarSummary, calendar_service_status());
         } else {
             char shortTitle[24];
             truncateSummaryTitle(nextEv.title, shortTitle, sizeof(shortTitle), 15);
@@ -319,7 +309,7 @@ void scr_watchface_build(lv_obj_t *parentTile) {
     lv_obj_set_style_text_align(lblCalendarSummary, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(lblCalendarSummary, &lv_font_montserrat_18, 0);
     lv_obj_set_style_text_color(lblCalendarSummary, lv_color_hex(0x71717A), 0);
-    lv_label_set_text(lblCalendarSummary, "Sin eventos proximos");
+    lv_label_set_text(lblCalendarSummary, calendar_service_status());
     lv_obj_align(lblCalendarSummary, LV_ALIGN_CENTER, 0, 172);
     lv_obj_add_flag(lblCalendarSummary, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(lblCalendarSummary, 18);
@@ -413,7 +403,7 @@ void scr_watchface_build(lv_obj_t *parentTile) {
 
     renderedHour           = -1;
     renderedMinute         = -1;
-    renderedDay            = -1;
+    renderedDate            = -1;
     renderedCalSyncVersion = 0xFFFFFFFFUL;
 }
 
@@ -424,8 +414,8 @@ void scr_watchface_refresh_calendar() {
 
 void scr_watchface_update_time(const WatchDateTime &dt) {
     if (!dt.valid) {
-        if (renderedDay != 0) {
-            renderedDay = 0;
+        if (renderedDate != 0) {
+            renderedDate = 0;
             lv_label_set_text(lblTimeMain, "");
             lv_label_set_text(lblAmPm, "");
             lv_label_set_text(lblWeekday, "");
@@ -435,20 +425,21 @@ void scr_watchface_update_time(const WatchDateTime &dt) {
         }
         return;
     }
-    if (renderedDay == 0) lv_obj_clear_flag(lblCalendarSummary, LV_OBJ_FLAG_HIDDEN);
+    if (renderedDate == 0) lv_obj_clear_flag(lblCalendarSummary, LV_OBJ_FLAG_HIDDEN);
     uint32_t currentCalSyncVer = calendar_service_get_sync_version();
 
     // Política de Consumo Cero: si no cambió el minuto, el día ni la versión de agenda,
     // retornamos de inmediato sin tocar ningún objeto de LVGL.
-    if (dt.day == renderedDay &&
+    const int32_t date = dt.year * 10000 + dt.month * 100 + dt.day;
+    if (date == renderedDate &&
         dt.hour == renderedHour &&
         dt.minute == renderedMinute &&
         currentCalSyncVer == renderedCalSyncVersion) {
         return;
     }
 
-    if (dt.day != renderedDay) {
-        renderedDay  = dt.day;
+    if (date != renderedDate) {
+        renderedDate = date;
         uint8_t wday = (dt.weekday <= 6) ? dt.weekday : 0;
         uint8_t mon  = (dt.month >= 1 && dt.month <= 12) ? dt.month : 1;
 
@@ -457,6 +448,7 @@ void scr_watchface_update_time(const WatchDateTime &dt) {
         }
         if (lblDateStr) {
             lv_label_set_text_fmt(lblDateStr, "%02u %s", dt.day, MESES_COMPLETOS[mon]);
+            if (Serial) Serial.printf("[ESFERA] %s %s\n", DIAS_SEMANA[wday], lv_label_get_text(lblDateStr));
         }
     }
 
