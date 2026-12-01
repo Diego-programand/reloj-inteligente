@@ -261,6 +261,14 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #015 — 2026-12-01. Esfera con fecha, hora y próxima cita
+
+* El usuario confirmó que la agenda anterior mostraba las dos citas. A partir de su boceto se reunió la fecha en una línea superior y se alineó AM/PM junto a los dígitos. El bloque inferior ocupa 410 × 219 píxeles y abre la agenda al tocarlo. Muestra la fecha de inicio del evento, el intervalo y hasta dos líneas del título. Se prioriza la cita más próxima por comenzar y, cuando solo quedan citas en curso, la que empezó más recientemente.
+* Se ampliaron los textos del detalle y el botón «Cerrar» a 240 × 68 píxeles. Con las métricas de las fuentes se estimaron anchos máximos de 363/380 píxeles para la fecha superior, 340/390 para la hora con AM/PM y 320/372 para el intervalo en la esfera.
+* Escritura verificada por USB. La placa imprimió «MARTES - 01 DE DIC» al arrancar y registró «Agenda recibida» y «Agenda actualizada».
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown

@@ -6,6 +6,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Esfera de mayor legibilidad
+
+* La fecha encabeza la esfera y AM/PM acompaña a los dígitos de la hora. El bloque inferior muestra la fecha, el intervalo y el título de la próxima cita. Un toque abre toda la agenda descargada. Se ampliaron los textos del detalle y el botón «Cerrar».
+
 ## 2026-12-01 — Intervalo y lista de reuniones
 
 * La esfera muestra el inicio y el fin en una línea. Cuando hay varias citas aparece «Ver agenda» con la cantidad. El detalle permite recorrer hasta cinco eventos en orden con un separador entre ellos y oculta los que ya terminaron.
