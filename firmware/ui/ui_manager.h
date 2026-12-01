@@ -15,7 +15,7 @@
 #include "hal/hal_rtc.h"
 
 bool ui_manager_init();
-void ui_manager_loop();
+uint32_t ui_manager_loop();
 void ui_manager_update_time(const WatchDateTime &dt);
 void ui_manager_update_power(const WatchPowerStatus &status);
 void ui_manager_notify_button(const char *buttonText);

@@ -70,7 +70,9 @@ static void saveSliderOnRelease(lv_event_t *event) {
 }
 
 static void lvgl_flush_cb(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *color_p) {
-    hal_display_push_colors(
+    // El controlador se queda con este búfer hasta la siguiente entrega.
+    // Con dos búferes, LVGL ya puede dibujar en el alterno mientras tanto.
+    hal_display_submit_colors(
         (uint16_t)area->x1,
         (uint16_t)area->y1,
         (uint16_t)area->x2,
@@ -294,8 +296,8 @@ bool ui_manager_init() {
     return true;
 }
 
-void ui_manager_loop() {
-    lv_timer_handler();
+uint32_t ui_manager_loop() {
+    return lv_timer_handler();
 }
 
 void ui_manager_update_time(const WatchDateTime &dt) {

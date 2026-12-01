@@ -233,6 +233,17 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #012 — 2026-12-01. Fluidez y sincronización de la pantalla
+
+* Se midió en COM5 la transición animada real de LVGL entre las dos páginas, alternando sentidos. Se midieron los intervalos entre finales de transferencias de imágenes grandes dentro de cada animación. Se excluyeron las pausas entre animaciones. La medición representa entregas de imágenes al controlador y no mide la latencia dedo-píxel.
+* Referencia, nueve transiciones. Media de 62,2 ms entre imágenes y percentil 90 de 67,2 ms, equivalentes a unas 16 imágenes por segundo de media. La primera variante con envío en otro núcleo bajó a 40,2 ms.
+* Se solapó la copia de la siguiente franja con el envío de la anterior. La interfaz espera a que termine el búfer previo antes de permitir su reutilización. Las órdenes de brillo y apagado esperan la transferencia pendiente. El bucle de entrada sigue la próxima cita de LVGL con una espera de 1 a 5 ms cuando la pantalla está encendida.
+* La variante de 35,6 ms resultó más fluida al tacto, pero el usuario observó una línea horizontal. Se desplazó el comienzo de la escritura 6,2 ms respecto al pulso de barrido configurado para la fila 465. En seis transiciones de la variante corregida se registraron 84 intervalos de una misma animación: media 36,5 ms (27,4 imágenes/s), mediana 33,7 ms y percentil 90 de 48,6 ms. El envío completo, desde el inicio de escritura, tardó 14,7 ms de media.
+* Tras la corrección el usuario dejó de ver la línea al deslizar. Se retiraron del programa de uso diario las transiciones automáticas y las trazas por fotograma. No se midió el consumo durante la animación.
+* En el arranque definitivo se verificaron la escritura, el pulso de barrido activo, la respuesta de los seis chips y el apagado a los 20 segundos. El informe leyó brillo 130/255 (50 %) y volumen 47 %.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown

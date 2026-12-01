@@ -59,9 +59,16 @@ bool hal_display_is_on();
 
 /**
  * @brief Envía un bloque rectangular de píxeles (RGB565) a la pantalla por QSPI.
- *        Esta función es la que usará tanto nuestro código como el motor gráfico LVGL.
+ *        Al regresar ya se puede reutilizar la memoria de origen.
  */
 void hal_display_push_colors(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, const uint16_t *colorData);
+
+/**
+ * @brief Entrega una región desde uno de los dos búferes alternos de LVGL.
+ *        Llamar desde el hilo de la interfaz. El búfer enviado debe permanecer
+ *        intacto hasta que la siguiente entrega haya retornado.
+ */
+void hal_display_submit_colors(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, const uint16_t *colorData);
 
 /**
  * @brief Rellena toda la pantalla (410 x 502) con un color sólido (en formato RGB565).

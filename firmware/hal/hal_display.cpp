@@ -25,6 +25,32 @@ static uint8_t currentBrightness = 220;
 static bool displayPowerOn = true;
 static bool tePinActive = false;
 
+// Solo el hilo de la interfaz entrega imágenes y órdenes al panel.
+struct DisplayRegion {
+    uint16_t x1, y1, x2, y2;
+    const uint16_t *pixels;
+};
+
+static DisplayRegion pendingRegion;
+static TaskHandle_t transferTask;
+static SemaphoreHandle_t transferIdle;
+static void writeRegion(const DisplayRegion &region);
+
+static void displayWorker(void *) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        writeRegion(pendingRegion);
+        xSemaphoreGive(transferIdle);
+    }
+}
+
+static void waitForDisplay() {
+    if (transferTask) {
+        xSemaphoreTake(transferIdle, portMAX_DELAY);
+        xSemaphoreGive(transferIdle);
+    }
+}
+
 /**
  * @brief Envía un comando de control al chip de la pantalla (por 1 línea de datos).
  */
@@ -93,6 +119,8 @@ bool hal_display_init() {
         dmaSwapBuffer = (uint16_t *)heap_caps_malloc(DMA_CHUNK_PIXELS * sizeof(uint16_t), MALLOC_CAP_DMA);
     }
 
+    if (!dmaSwapBuffer) return false;
+
     // 5. Enviar la secuencia exacta de inicialización (extraída del firmware original en 0x2720C4)
     sendLcdCmd(0x11, nullptr, 0); // Sleep Out (Despertar pantalla)
     delay(120);
@@ -142,10 +170,20 @@ bool hal_display_init() {
     }
     Serial.printf("  -> Sincronizacion V-Sync (Pin TE GPIO 13): %s\n", tePinActive ? "ACTIVA (60Hz)" : "Por Software");
 
+    transferIdle = xSemaphoreCreateBinary();
+    if (transferIdle) {
+        xSemaphoreGive(transferIdle);
+        if (xTaskCreatePinnedToCore(displayWorker, "pantalla", 3072, nullptr, 2, &transferTask, 0) != pdPASS) {
+            vSemaphoreDelete(transferIdle);
+            transferIdle = nullptr;
+            transferTask = nullptr;
+        }
+    }
     return true;
 }
 
 void hal_display_set_brightness(uint8_t brightness) {
+    waitForDisplay();
     currentBrightness = brightness;
     sendLcdCmd(0x51, &currentBrightness, 1);
 }
@@ -155,6 +193,7 @@ uint8_t hal_display_get_brightness() {
 }
 
 void hal_display_set_power(bool on) {
+    waitForDisplay();
     if (on) {
         sendLcdCmd(0x29, nullptr, 0); // Display ON
         delay(10);
@@ -173,19 +212,41 @@ bool hal_display_is_on() {
     return displayPowerOn;
 }
 
+void hal_display_submit_colors(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, const uint16_t *colorData) {
+    DisplayRegion region = {x1, y1, x2, y2, colorData};
+    if (!transferTask) {
+        writeRegion(region);
+        return;
+    }
+    // LVGL alterna dos imágenes completas. Al recibir la segunda, la primera
+    // debe haber terminado antes de que LVGL pueda volver a dibujar sobre ella.
+    xSemaphoreTake(transferIdle, portMAX_DELAY);
+    pendingRegion = region;
+    xTaskNotifyGive(transferTask);
+}
+
 void hal_display_push_colors(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, const uint16_t *colorData) {
-    if (!lcdSpiHandle || !colorData || !dmaSwapBuffer) return;
+    waitForDisplay();
+    writeRegion({x1, y1, x2, y2, colorData});
+}
+
+static void writeRegion(const DisplayRegion &region) {
+    const uint16_t x1 = region.x1, x2 = region.x2, y1 = region.y1, y2 = region.y2;
+    const uint16_t *colorData = region.pixels;
+    if (!lcdSpiHandle || !colorData || !dmaSwapBuffer || x2 < x1 || y2 < y1 ||
+        x2 >= WATCH_LCD_WIDTH || y2 >= WATCH_LCD_HEIGHT) return;
 
     uint16_t w = x2 - x1 + 1;
     uint16_t h = y2 - y1 + 1;
 
-    // Si estamos refrescando gran parte de la pantalla (ej. al deslizar entre pantallas)
-    // y el pin TE (GPIO 13) está activo, esperamos el inicio del pulso vertical (V-Sync)
-    // para que el barrido de la pantalla nunca se cruce con nuestra transferencia QSPI.
+    // Para regiones grandes, iniciar la escritura con margen respecto a la
+    // fila que está leyendo el panel. Fase calibrada para el pulso de la fila 465.
     if (tePinActive && h >= 180) {
+        constexpr uint32_t scanPhaseUs = 6200;
         uint32_t tWait = micros();
         while (digitalRead(WATCH_LCD_TE_EN_PIN) == HIGH && (micros() - tWait < 4000)) {}
         while (digitalRead(WATCH_LCD_TE_EN_PIN) == LOW  && (micros() - tWait < 18000)) {}
+        delayMicroseconds(scanPhaseUs);
     }
 
     // 1. Definir ventana horizontal sumando el offset físico de 22 columnas (0x16)
@@ -197,48 +258,40 @@ void hal_display_push_colors(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2,
     };
     sendLcdCmd(0x2A, caset, 4);
 
-    // 2. Cuántas filas caben en cada bloque DMA sin superar DMA_CHUNK_PIXELS (siempre múltiplo par de 2)
-    uint16_t maxRowsPerChunk = (DMA_CHUNK_PIXELS / w) & ~0x01;
-    if (maxRowsPerChunk == 0) maxRowsPerChunk = 2;
+    // Las dos mitades del bloque interno alternan: el bus envía una y el
+    // procesador prepara la siguiente. Cada franja conserva su ventana vertical.
+    const size_t halfPixels = DMA_CHUNK_PIXELS / 2;
+    const uint16_t maxRows = (halfPixels / w) & ~1U;
+    spi_transaction_t transfer = {};
+    bool transferring = false;
+    unsigned bank = 0;
+    for (uint16_t row = 0; row < h; ) {
+        const uint16_t rows = min(maxRows, (uint16_t)(h - row));
+        const size_t pixels = (size_t)rows * w;
+        uint16_t *staging = dmaSwapBuffer + bank * halfPixels;
+        memcpy(staging, colorData + (size_t)row * w, pixels * sizeof(*staging));
 
-    // 3. Enviar franja por franja actualizando la ventana vertical (0x2B) y usando 0x2C (RAMWR)
-    uint16_t rowsSent = 0;
-    while (rowsSent < h) {
-        uint16_t chunkRows = h - rowsSent;
-        if (chunkRows > maxRowsPerChunk) {
-            chunkRows = maxRowsPerChunk;
-        }
+        if (transferring) spi_device_polling_end(lcdSpiHandle, portMAX_DELAY);
+        const uint16_t ys = y1 + row + LCD_ROW_OFFSET;
+        const uint16_t ye = ys + rows - 1;
+        uint8_t raset[] = {(uint8_t)(ys >> 8), (uint8_t)ys, (uint8_t)(ye >> 8), (uint8_t)ye};
+        sendLcdCmd(0x2B, raset, sizeof(raset));
 
-        uint16_t ys = y1 + rowsSent + LCD_ROW_OFFSET;
-        uint16_t ye = ys + chunkRows - 1;
-        uint8_t raset[4] = {
-            (uint8_t)(ys >> 8), (uint8_t)(ys & 0xFF),
-            (uint8_t)(ye >> 8), (uint8_t)(ye & 0xFF)
-        };
-        sendLcdCmd(0x2B, raset, 4);
-
-        size_t chunkPixels = (size_t)w * (size_t)chunkRows;
-        size_t offsetPixels = (size_t)rowsSent * (size_t)w;
-
-        // LV_COLOR_16_SWAP=1 ya entrega los bytes en orden big-endian para el CO5300,
-        // así que usamos memcpy directo de alta velocidad hacia el buffer DMA interno.
-        memcpy(dmaSwapBuffer, &colorData[offsetPixels], chunkPixels * sizeof(uint16_t));
-
-        spi_transaction_t t;
-        memset(&t, 0, sizeof(t));
-        t.flags     = SPI_TRANS_MODE_QIO;
-        t.cmd       = LCD_OPCODE_WRITE_COLOR;
-        t.addr      = 0x002C00;
-        t.length    = chunkPixels * 16;
-        t.tx_buffer = dmaSwapBuffer;
-
-        spi_device_polling_transmit(lcdSpiHandle, &t);
-
-        rowsSent += chunkRows;
+        transfer.flags = SPI_TRANS_MODE_QIO;
+        transfer.cmd = LCD_OPCODE_WRITE_COLOR;
+        transfer.addr = 0x002C00;
+        transfer.length = pixels * 16;
+        transfer.tx_buffer = staging;
+        transferring = spi_device_polling_start(lcdSpiHandle, &transfer, portMAX_DELAY) == ESP_OK;
+        if (!transferring) break;
+        bank ^= 1;
+        row += rows;
     }
+    if (transferring) spi_device_polling_end(lcdSpiHandle, portMAX_DELAY);
 }
 
 void hal_display_fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t colorRgb565) {
+    waitForDisplay();
     if (!lcdSpiHandle || !dmaSwapBuffer || w == 0 || h == 0) return;
     if (x >= WATCH_LCD_WIDTH || y >= WATCH_LCD_HEIGHT) return;
     if (x + w > WATCH_LCD_WIDTH)  w = WATCH_LCD_WIDTH - x;

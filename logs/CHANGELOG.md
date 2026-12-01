@@ -6,6 +6,12 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Fluidez al deslizar entre esfera y Ajustes
+
+* El motor gráfico dibuja en un búfer mientras el segundo núcleo envía el anterior al panel. El envío alterna dos franjas de memoria interna y conserva la ventana vertical de cada franja.
+* La espera del bucle con pantalla encendida se adapta al próximo trabajo del motor gráfico. La fase del inicio de escritura se ajustó en la placa después de observar un corte horizontal.
+* En la transición automática, el intervalo medio entre entregas de imágenes completas pasó de 62,2 a 36,5 ms. El usuario comprobó la desaparición de la línea al deslizar manualmente.
+
 ## 2026-12-01 — Uso con batería, ajustes persistentes y agenda en segundo plano
 
 * El procesador espacia las consultas en reposo. La telemetría periódica por USB se emite cuando hay un monitor conectado. El botón PWR se configura para encender desde batería con una pulsación de un segundo y apagar con cuatro.

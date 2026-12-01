@@ -148,9 +148,11 @@ void loop() {
     // B. Gestión de sincronización periódica de Google Calendar (cada 30 min en ráfaga Wi-Fi)
     calendar_service_loop();
 
-    // C. Si la pantalla está encendida, ejecutar LVGL y verificar minuto del RTC / versión de agenda
+    // LVGL indica cuándo necesita atender el siguiente toque o fotograma.
+    uint32_t nextUiMs = 5;
     if (hal_display_is_on()) {
-        ui_manager_loop();
+        const uint32_t requestedDelay = ui_manager_loop();
+        nextUiMs = constrain(requestedDelay, 1U, 5U);
 
         if (millis() - lastClockTickMs >= 1000) {
             lastClockTickMs = millis();
@@ -204,5 +206,5 @@ void loop() {
         lastTelemetryMs = millis();
         updateAndPrintStatus(monitorOpen);
     }
-    delay(hal_display_is_on() ? 5 : 20);
+    delay(hal_display_is_on() ? nextUiMs : 20);
 }
