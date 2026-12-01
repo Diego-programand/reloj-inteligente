@@ -269,6 +269,13 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #016 — 2026-12-01. Márgenes de la agenda y aspecto de la esfera
+
+* El usuario observó un recorte en la primera fecha. El área desplazable pasó de 24 a 40 píxeles de margen lateral y de 30 a 72 píxeles de margen superior. Las filas se ajustan a su ancho y la agenda calcula la distribución antes de volver al inicio al abrirse.
+* A petición del usuario, los dígitos de la hora usan Segoe UI regular a 108 píxeles. La esfera muestra un degradado vertical estático de negro a grafito. Se verificó la escritura por USB, el arranque de la esfera y la recepción de la agenda por el reloj.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown

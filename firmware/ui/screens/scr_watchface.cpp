@@ -165,6 +165,7 @@ static void calendar_summary_click_cb(lv_event_t *) {
     power_manager_notify_user_activity();
     lv_obj_clear_flag(modalBackdrop, LV_OBJ_FLAG_HIDDEN);
     updateCalendarWidgets();
+    lv_obj_update_layout(details);
     lv_obj_scroll_to_y(details, 0, LV_ANIM_OFF);
     lv_obj_move_foreground(modalBackdrop);
 }
@@ -196,6 +197,9 @@ static lv_obj_t *agendaLabel(lv_obj_t *parent, const lv_font_t *font, uint32_t c
 void scr_watchface_build(lv_obj_t *parentTile) {
     lv_obj_set_style_pad_all(parentTile, 0, 0);
     lv_obj_set_style_bg_color(parentTile, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_grad_color(parentTile, lv_color_hex(0x242428), 0);
+    lv_obj_set_style_bg_grad_dir(parentTile, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_opa(parentTile, LV_OPA_COVER, 0);
 
     lv_obj_add_event_cb(parentTile, calendar_summary_click_cb, LV_EVENT_CLICKED, nullptr);
 
@@ -260,18 +264,19 @@ void scr_watchface_build(lv_obj_t *parentTile) {
     details = lv_obj_create(modalBackdrop);
     lv_obj_remove_style_all(details);
     lv_obj_set_style_pad_all(details, 0, 0);
-    lv_obj_set_size(details, 362, 362);
-    lv_obj_align(details, LV_ALIGN_TOP_MID, 0, 30);
+    // La lista se desplaza dentro de estos márgenes, lejos de las esquinas físicas.
+    lv_obj_set_size(details, 330, 324);
+    lv_obj_align(details, LV_ALIGN_TOP_MID, 0, 72);
     lv_obj_set_scroll_dir(details, LV_DIR_VER);
     lv_obj_set_flex_flow(details, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(details, 10, 0);
-    emptyAgenda = agendaLabel(details, &lv_font_montserrat_24, 0xA1A1AA, 356);
+    emptyAgenda = agendaLabel(details, &lv_font_montserrat_24, 0xA1A1AA, lv_pct(100));
     for (size_t i = 0; i < CALENDAR_MAX_EVENTS; ++i) {
         AgendaRow &row = rows[i];
         row.group = lv_obj_create(details);
         lv_obj_remove_style_all(row.group);
         lv_obj_set_style_pad_all(row.group, 0, 0);
-        lv_obj_set_size(row.group, 356, LV_SIZE_CONTENT);
+        lv_obj_set_size(row.group, lv_pct(100), LV_SIZE_CONTENT);
         lv_obj_clear_flag(row.group, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_flex_flow(row.group, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_style_pad_row(row.group, 6, 0);
@@ -281,10 +286,10 @@ void scr_watchface_build(lv_obj_t *parentTile) {
             lv_obj_set_style_border_color(row.group, lv_color_hex(0x71717A), 0);
             lv_obj_set_style_pad_top(row.group, 14, 0);
         }
-        row.date = agendaLabel(row.group, &lv_font_montserrat_24, 0xA1A1AA, 356);
-        row.range = agendaLabel(row.group, &lv_font_montserrat_32, 0xF4F4F5, 356);
-        row.title = agendaLabel(row.group, &lv_font_montserrat_28, 0xF4F4F5, 356);
-        row.location = agendaLabel(row.group, &lv_font_montserrat_24, 0xA1A1AA, 356);
+        row.date = agendaLabel(row.group, &lv_font_montserrat_24, 0xA1A1AA, lv_pct(100));
+        row.range = agendaLabel(row.group, &lv_font_montserrat_32, 0xF4F4F5, lv_pct(100));
+        row.title = agendaLabel(row.group, &lv_font_montserrat_28, 0xF4F4F5, lv_pct(100));
+        row.location = agendaLabel(row.group, &lv_font_montserrat_24, 0xA1A1AA, lv_pct(100));
         lv_obj_add_flag(row.group, LV_OBJ_FLAG_HIDDEN);
     }
 

@@ -6,6 +6,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Márgenes para la pantalla redondeada
+
+* La agenda sitúa la primera fecha más abajo y deja más espacio lateral para las esquinas curvas. La esfera usa dígitos de peso regular y un fondo estático de negro a grafito.
+
 ## 2026-12-01 — Esfera de mayor legibilidad
 
 * La fecha encabeza la esfera y AM/PM acompaña a los dígitos de la hora. El bloque inferior muestra la fecha, el intervalo y el título de la próxima cita. Un toque abre toda la agenda descargada. Se ampliaron los textos del detalle y el botón «Cerrar».

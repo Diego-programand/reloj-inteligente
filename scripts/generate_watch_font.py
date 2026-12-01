@@ -5,7 +5,7 @@ para los dígitos de la hora principal del reloj inteligente (0-9, ':', espacio)
 from PIL import Image, ImageDraw, ImageFont
 import os
 
-FONT_PATH = r"C:\Windows\Fonts\segoeuib.ttf"
+FONT_PATH = r"C:\Windows\Fonts\segoeui.ttf"
 FONT_SIZE = 108
 OUT_C = r"G:\ITM\reloj-inteligente\firmware\ui\fonts\font_watch_time_108.c"
 OUT_H = r"G:\ITM\reloj-inteligente\firmware\ui\fonts\font_watch_time_108.h"
@@ -119,12 +119,11 @@ extern const lv_font_t font_watch_time_108;
 
 with open(OUT_C, "w", encoding="utf-8") as fc:
     fc.write('#include "font_watch_time_108.h"\n\n')
-    fc.write("static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {\n    ")
-    for idx, b in enumerate(bitmap_bytes):
-        fc.write(f"0x{b:02x}, ")
-        if (idx + 1) % 16 == 0:
-            fc.write("\n    ")
-    fc.write("\n};\n\n")
+    fc.write("static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {\n")
+    for offset in range(0, len(bitmap_bytes), 16):
+        row = ", ".join(f"0x{byte:02x}" for byte in bitmap_bytes[offset:offset + 16])
+        fc.write(f"    {row},\n")
+    fc.write("};\n\n")
 
     fc.write("static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {\n")
     for idx, g in enumerate(glyph_dscs):
