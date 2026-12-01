@@ -6,6 +6,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Tipografía de la hora
+
+* Los dígitos de la hora principal usan Bahnschrift a 108 píxeles, alineados con AM/PM.
+
 ## 2026-12-01 — Fondo lunar
 
 * La esfera muestra una Luna monocromática con cráteres en el lateral derecho y el centro oscuro para leer la hora y la próxima cita.

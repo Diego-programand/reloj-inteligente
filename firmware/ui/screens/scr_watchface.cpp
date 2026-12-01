@@ -219,7 +219,9 @@ void scr_watchface_build(lv_obj_t *parentTile) {
     lv_obj_remove_style_all(clockRow);
     lv_obj_set_style_pad_all(clockRow, 0, 0);
     lv_obj_set_size(clockRow, 390, font_watch_time_108.line_height);
-    lv_obj_align(clockRow, LV_ALIGN_TOP_MID, 0, 114);
+    const lv_coord_t clockBaselineY = 231;
+    lv_obj_align(clockRow, LV_ALIGN_TOP_MID, 0,
+                 clockBaselineY - font_watch_time_108.line_height + font_watch_time_108.base_line);
     lv_obj_clear_flag(clockRow, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_flex_flow(clockRow, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(clockRow, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);

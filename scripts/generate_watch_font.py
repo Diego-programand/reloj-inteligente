@@ -5,7 +5,7 @@ para los dígitos de la hora principal del reloj inteligente (0-9, ':', espacio)
 from PIL import Image, ImageDraw, ImageFont
 import os
 
-FONT_PATH = r"C:\Windows\Fonts\segoeui.ttf"
+FONT_PATH = r"C:\Windows\Fonts\bahnschrift.ttf"
 FONT_SIZE = 108
 OUT_C = r"G:\ITM\reloj-inteligente\firmware\ui\fonts\font_watch_time_108.c"
 OUT_H = r"G:\ITM\reloj-inteligente\firmware\ui\fonts\font_watch_time_108.h"

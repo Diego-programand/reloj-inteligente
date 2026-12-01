@@ -292,6 +292,13 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #019 — 2026-12-01. Bahnschrift en la hora principal
+
+* Tras confirmar el aspecto de la Luna, el usuario eligió Bahnschrift para los dígitos de la hora. Se generaron a 108 píxeles y se situó su línea base a 231 píxeles del borde superior para conservar la alineación con AM/PM. La fecha y la agenda usan Montserrat.
+* Se comprobó el ancho de todas las horas en formato de 12 horas, con un máximo estimado de 305 píxeles en una fila de 390. Se verificó que el programa incluía los nuevos dígitos y el fondo lunar, la escritura por USB y el arranque.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown
