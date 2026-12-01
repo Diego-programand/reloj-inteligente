@@ -299,6 +299,14 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #020 — 2026-12-01. Ajustes y transición desde la esfera
+
+* La cabecera de Ajustes reúne el título y la batería. Un rayo indica carga activa. Brillo y Volumen muestran su porcentaje en 32 píxeles, cada barra tiene 54 píxeles de alto para el toque y un botón permite volver a la hora.
+* La animación que encaja las páginas al soltar el dedo tiene una duración programada máxima de 220 ms, frente a los 400 ms anteriores. Esta cifra describe la animación, no mide el tiempo desde que el usuario toca el cristal.
+* Con las métricas de Montserrat se estimaron 23 píxeles entre el título y el indicador de batería en carga al 100 %. La instalación se verificó por COM5 y al arrancar el reloj comunicó brillo 198/255 y volumen 47 %.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown

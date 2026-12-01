@@ -30,7 +30,6 @@ static lv_obj_t *lblBrightPct   = nullptr;
 static lv_obj_t *sliderVolume   = nullptr;
 static lv_obj_t *lblVolumePct   = nullptr;
 static lv_obj_t *lblBattPct     = nullptr;
-static lv_obj_t *barBattery     = nullptr;
 
 static uint8_t currentVolumePct = 70;
 static WatchPowerStatus cachedPower = {true, true, false, 4110, 100, 5000, 4330};
@@ -135,123 +134,87 @@ static void slider_volume_event_cb(lv_event_t *e) {
     }
 }
 
-static lv_obj_t *create_clean_card(lv_obj_t *parent, lv_coord_t yOffset, lv_coord_t height) {
-    lv_obj_t *card = lv_obj_create(parent);
-    lv_obj_set_size(card, 366, height);
-    lv_obj_align(card, LV_ALIGN_TOP_MID, 0, yOffset);
-    lv_obj_set_style_pad_all(card, 0, 0);
-    lv_obj_set_style_bg_color(card, lv_color_hex(0x0C0C0E), 0);
-    lv_obj_set_style_border_color(card, lv_color_hex(0x27272A), 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_radius(card, 14, 0);
-    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
-    return card;
+static lv_obj_t *settingsLabel(lv_obj_t *parent, const char *text, const lv_font_t *font,
+                               uint32_t color, lv_align_t align, int x, int y) {
+    lv_obj_t *label = lv_label_create(parent);
+    lv_label_set_text(label, text);
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
+    lv_obj_align(label, align, x, y);
+    return label;
 }
 
-static void style_monochrome_slider(lv_obj_t *slider) {
-    lv_obj_set_size(slider, 318, 18);
-    lv_obj_align(slider, LV_ALIGN_TOP_MID, 0, 68);
+static lv_obj_t *settingsSlider(lv_obj_t *page, const char *name, int y, int minValue,
+                                int maxValue, int value, lv_obj_t *&percent, lv_event_cb_t onChange) {
+    settingsLabel(page, name, &lv_font_montserrat_32, 0xF4F4F5, LV_ALIGN_TOP_LEFT, 48, y);
+    percent = settingsLabel(page, "", &lv_font_montserrat_32, 0xF4F4F5, LV_ALIGN_TOP_RIGHT, -48, y);
+    lv_label_set_text_fmt(percent, "%d%%", value * 100 / maxValue);
+
+    lv_obj_t *slider = lv_slider_create(page);
+    lv_obj_set_size(slider, 300, 18);
+    lv_obj_align(slider, LV_ALIGN_TOP_MID, 0, y + 61);
+    lv_obj_set_ext_click_area(slider, 18);
+    lv_obj_set_style_anim_time(slider, 0, LV_PART_MAIN);
     lv_obj_set_style_bg_color(slider, lv_color_hex(0x27272A), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(slider, lv_color_hex(0xD4D4D8), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(slider, lv_color_hex(0xA1A1AA), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(slider, lv_color_hex(0xF4F4F5), LV_PART_KNOB);
+    lv_obj_set_style_pad_all(slider, 8, LV_PART_KNOB);
+    lv_slider_set_range(slider, minValue, maxValue);
+    lv_slider_set_value(slider, value, LV_ANIM_OFF);
+    lv_obj_add_event_cb(slider, onChange, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_add_event_cb(slider, saveSliderOnRelease, LV_EVENT_RELEASED, nullptr);
+    return slider;
+}
+
+static void shortenPageSnap(lv_event_t *event) {
+    if (lv_event_get_target(event) != lv_event_get_current_target(event)) return;
+    lv_anim_t *anim = lv_event_get_scroll_anim(event);
+    if (anim && anim->time > 220) lv_anim_set_time(anim, 220);
+}
+
+static void returnToWatchface(lv_event_t *event) {
+    lv_obj_t *pages = static_cast<lv_obj_t *>(lv_event_get_user_data(event));
+    lv_obj_set_tile_id(pages, 0, 0, LV_ANIM_ON);
 }
 
 static void build_ui() {
     lv_obj_t *scr = lv_scr_act();
     lv_obj_set_style_bg_color(scr, lv_color_hex(0x000000), 0);
 
-    // Tileview para deslizar suavemente entre la Watchface (Tile 1) y Ajustes (Tile 2)
     lv_obj_t *tv = lv_tileview_create(scr);
     lv_obj_set_size(tv, WATCH_LCD_WIDTH, WATCH_LCD_HEIGHT);
+    lv_obj_set_style_pad_all(tv, 0, 0);
     lv_obj_set_style_bg_color(tv, lv_color_hex(0x000000), 0);
     lv_obj_set_scrollbar_mode(tv, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_add_event_cb(tv, shortenPageSnap, LV_EVENT_SCROLL_BEGIN, nullptr);
 
     lv_obj_t *tileWatchface = lv_tileview_add_tile(tv, 0, 0, LV_DIR_RIGHT);
-    lv_obj_t *tileSettings  = lv_tileview_add_tile(tv, 1, 0, LV_DIR_LEFT);
-
-    // 1. Construir la Watchface Principal en la Pantalla 1
+    lv_obj_t *page = lv_tileview_add_tile(tv, 1, 0, LV_DIR_LEFT);
     scr_watchface_build(tileWatchface);
 
-    // 2. Construir el Panel de Ajustes simplificado en la Pantalla 2
-    lv_obj_set_style_pad_all(tileSettings, 0, 0);
-    lv_obj_set_style_bg_color(tileSettings, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_pad_all(page, 0, 0);
+    lv_obj_set_style_bg_color(page, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(page, LV_OPA_COVER, 0);
+    settingsLabel(page, "Ajustes", &lv_font_montserrat_48, 0xF4F4F5, LV_ALIGN_TOP_LEFT, 48, 45);
+    lblBattPct = settingsLabel(page, "", &lv_font_montserrat_24, 0xA1A1AA, LV_ALIGN_TOP_RIGHT, -48, 62);
 
-    lv_obj_t *title2 = lv_label_create(tileSettings);
-    lv_obj_set_style_text_font(title2, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(title2, lv_color_hex(0xD4D4D8), 0);
-    lv_obj_set_style_text_letter_space(title2, 4, 0);
-    lv_label_set_text(title2, "AJUSTES");
-    lv_obj_align(title2, LV_ALIGN_TOP_MID, 0, 22);
+    sliderBright = settingsSlider(page, "Brillo", 145, 15, 255, hal_display_get_brightness(),
+                                  lblBrightPct, slider_brightness_event_cb);
+    sliderVolume = settingsSlider(page, "Volumen", 263, 0, 100, currentVolumePct,
+                                  lblVolumePct, slider_volume_event_cb);
 
-    // --- Bloque 1: Brillo (Y = 74..192, alto = 118 px) ---
-    lv_obj_t *cardBright = create_clean_card(tileSettings, 74, 118);
-
-    lv_obj_t *lblBrightTitle = lv_label_create(cardBright);
-    lv_obj_set_style_text_font(lblBrightTitle, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(lblBrightTitle, lv_color_hex(0xA1A1AA), 0);
-    lv_label_set_text(lblBrightTitle, "Brillo");
-    lv_obj_align(lblBrightTitle, LV_ALIGN_TOP_LEFT, 22, 18);
-
-    lblBrightPct = lv_label_create(cardBright);
-    lv_obj_set_style_text_font(lblBrightPct, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(lblBrightPct, lv_color_hex(0xF4F4F5), 0);
-    int initialBrightPct = (hal_display_get_brightness() * 100) / 255;
-    lv_label_set_text_fmt(lblBrightPct, "%d%%", initialBrightPct);
-    lv_obj_align(lblBrightPct, LV_ALIGN_TOP_RIGHT, -22, 18);
-
-    sliderBright = lv_slider_create(cardBright);
-    style_monochrome_slider(sliderBright);
-    lv_slider_set_range(sliderBright, 15, 255);
-    lv_slider_set_value(sliderBright, hal_display_get_brightness(), LV_ANIM_OFF);
-    lv_obj_add_event_cb(sliderBright, slider_brightness_event_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-    lv_obj_add_event_cb(sliderBright, saveSliderOnRelease, LV_EVENT_RELEASED, nullptr);
-
-    // --- Bloque 2: Volumen (Y = 210..328, alto = 118 px) ---
-    lv_obj_t *cardVol = create_clean_card(tileSettings, 210, 118);
-
-    lv_obj_t *lblVolTitle = lv_label_create(cardVol);
-    lv_obj_set_style_text_font(lblVolTitle, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(lblVolTitle, lv_color_hex(0xA1A1AA), 0);
-    lv_label_set_text(lblVolTitle, "Volumen");
-    lv_obj_align(lblVolTitle, LV_ALIGN_TOP_LEFT, 22, 18);
-
-    lblVolumePct = lv_label_create(cardVol);
-    lv_obj_set_style_text_font(lblVolumePct, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(lblVolumePct, lv_color_hex(0xF4F4F5), 0);
-    lv_label_set_text_fmt(lblVolumePct, "%d%%", currentVolumePct);
-    lv_obj_align(lblVolumePct, LV_ALIGN_TOP_RIGHT, -22, 18);
-
-    sliderVolume = lv_slider_create(cardVol);
-    style_monochrome_slider(sliderVolume);
-    lv_slider_set_range(sliderVolume, 0, 100);
-    lv_slider_set_value(sliderVolume, currentVolumePct, LV_ANIM_OFF);
-    lv_obj_add_event_cb(sliderVolume, slider_volume_event_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-    lv_obj_add_event_cb(sliderVolume, saveSliderOnRelease, LV_EVENT_RELEASED, nullptr);
-
-    // --- Bloque 3: Batería (Y = 346..460, alto = 114 px) ---
-    lv_obj_t *cardBatt = create_clean_card(tileSettings, 346, 114);
-
-    lv_obj_t *lblBattTitle = lv_label_create(cardBatt);
-    lv_obj_set_style_text_font(lblBattTitle, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(lblBattTitle, lv_color_hex(0xA1A1AA), 0);
-    lv_label_set_text(lblBattTitle, "Bateria");
-    lv_obj_align(lblBattTitle, LV_ALIGN_TOP_LEFT, 22, 18);
-
-    lblBattPct = lv_label_create(cardBatt);
-    lv_obj_set_style_text_font(lblBattPct, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(lblBattPct, lv_color_hex(0xF4F4F5), 0);
-    lv_label_set_text(lblBattPct, "100%");
-    lv_obj_align(lblBattPct, LV_ALIGN_TOP_RIGHT, -22, 18);
-
-    barBattery = lv_bar_create(cardBatt);
-    lv_obj_set_size(barBattery, 322, 16);
-    lv_obj_align(barBattery, LV_ALIGN_TOP_MID, 0, 68);
-    lv_bar_set_range(barBattery, 0, 100);
-    lv_bar_set_value(barBattery, 100, LV_ANIM_OFF);
-    lv_obj_set_style_radius(barBattery, 8, LV_PART_MAIN);
-    lv_obj_set_style_radius(barBattery, 8, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(barBattery, lv_color_hex(0x27272A), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(barBattery, lv_color_hex(0xD4D4D8), LV_PART_INDICATOR);
+    lv_obj_t *back = lv_btn_create(page);
+    lv_obj_remove_style_all(back);
+    lv_obj_set_style_pad_all(back, 0, 0);
+    lv_obj_set_size(back, 270, 64);
+    lv_obj_align(back, LV_ALIGN_TOP_MID, 0, 391);
+    lv_obj_set_style_radius(back, 32, 0);
+    lv_obj_set_style_bg_color(back, lv_color_hex(0x27272A), 0);
+    lv_obj_set_style_bg_color(back, lv_color_hex(0x52525B), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(back, LV_OPA_COVER, 0);
+    settingsLabel(back, LV_SYMBOL_LEFT "  Volver a la hora", &lv_font_montserrat_24,
+                  0xF4F4F5, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_add_event_cb(back, returnToWatchface, LV_EVENT_CLICKED, tv);
 }
 
 bool ui_manager_init() {
@@ -309,10 +272,17 @@ void ui_manager_update_power(const WatchPowerStatus &status) {
     scr_watchface_update_power(status, hal_display_get_brightness());
 
     if (lblBattPct) {
-        lv_label_set_text_fmt(lblBattPct, "%d%%", status.batteryPercent);
-    }
-    if (barBattery) {
-        lv_bar_set_value(barBattery, status.batteryPercent, LV_ANIM_ON);
+        const char *batteryLevels[] = {LV_SYMBOL_BATTERY_EMPTY, LV_SYMBOL_BATTERY_1,
+                                       LV_SYMBOL_BATTERY_2, LV_SYMBOL_BATTERY_3, LV_SYMBOL_BATTERY_FULL};
+        char text[32];
+        if (status.batteryConnected && status.batteryPercent >= 0 && status.batteryPercent <= 100) {
+            const char *icon = batteryLevels[(status.batteryPercent + 12) / 25];
+            snprintf(text, sizeof(text), "%s%s %d%%", status.isCharging ? LV_SYMBOL_CHARGE : "",
+                     icon, status.batteryPercent);
+        } else {
+            snprintf(text, sizeof(text), LV_SYMBOL_BATTERY_EMPTY " --");
+        }
+        if (strcmp(text, lv_label_get_text(lblBattPct)) != 0) lv_label_set_text(lblBattPct, text);
     }
 }
 

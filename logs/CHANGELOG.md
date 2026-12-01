@@ -6,6 +6,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-01 — Ajustes y navegación
+
+* Ajustes muestra la batería en la cabecera, dos barras amplias para brillo y volumen y un botón «Volver a la hora». Se acortó el final del deslizamiento entre ambas pantallas.
+
 ## 2026-12-01 — Tipografía de la hora
 
 * Los dígitos de la hora principal usan Bahnschrift a 108 píxeles, alineados con AM/PM.
