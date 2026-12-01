@@ -215,6 +215,8 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 * Se ajustó la hora desde Windows antes de actualizar. Tras el reinicio la placa devolvió el 1 de diciembre y la hora siguió avanzando. No se provocó una pérdida total de alimentación para probar el mensaje de hora pendiente.
 * Respaldo local de la aplicación anterior en `backups/app0-previa-20261201.bin`, 3.342.336 bytes, SHA-256 `0DE0A91A53B3BF83133E1160CB39A0710277F452CE129DB3A8F8A2B0414A4F10`. Se comprobó la integridad interna del programa y se verificó que la tabla de particiones coincidía. Se instaló la aplicación en `0x10000` y se verificó su escritura.
 * Ensayo por COM5. Los seis chips respondieron. Con la pantalla hacia arriba se midieron +0,94 g. Se observaron 3,848 V, 62 %, USB presente y carga activa. Con el reloj apoyado se registró «Pantalla APAGADA (Inactividad 20s)». Calendar arrancó en modo de demostración.
+* Con el cable conectado y la pantalla en reposo, el monitor registró «Pantalla ENCENDIDA (Gesto de muneca)» durante la prueba de giro. El firmware distingue este evento del toque y del botón.
+* El usuario confirmó que la pantalla se encendió al girar el reloj y que siguió funcionando al retirar el cable. Esta prueba confirma funcionamiento inmediato con batería. La duración de una carga, el arranque desde apagado completo y la causa del episodio de noviembre quedan pendientes.
 
 ---
 
