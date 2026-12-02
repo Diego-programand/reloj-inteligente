@@ -314,6 +314,7 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 * Se cerró la revisión con el plan de medición descrito en la [fase 4](../docs/06-roadmap-y-fases.md#fase-4-movimiento-y-uso-diario-con-batería). La prueba con batería comienza al desconectar el reloj después de cargarlo.
 * Primera descarga en reposo. A las 10:09 (hora de Colombia, aproximada según el aviso), el usuario confirmó que desconectó el reloj al 100 % y lo dejó sobre la mesa. El brillo y la disponibilidad del punto de acceso Wi-Fi quedan por confirmar.
 * A las 13:45, el usuario leyó 14 % tras unas 3 h 36 min sin cable. A las 15:40 informó que el reloj estaba completamente apagado. Habían pasado alrededor de 5 h 31 min desde la desconexión. El apagado ocurrió entre ambas lecturas y su hora exacta queda sin determinar. Queda pendiente identificar la causa del consumo elevado en reposo.
+* A las 15:44, de nuevo por USB, el reloj reportó 1 % y carga activa. El gestor de energía indicó apagado por baja tensión. La revisión del código confirmó que el modo actual de pantalla apagada conserva la alimentación del panel y mantiene el procesador atendiendo el gesto de muñeca, el tacto y el botón. La lectura por USB confirma el arranque y el estado de carga. La medición de descarga requiere desconectar el cable.
 
 ---
 
