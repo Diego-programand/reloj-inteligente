@@ -6,6 +6,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## 2026-12-02 — Preparación de la prueba de autonomía
+
+* Se actualizó el estado de las fases y se documentó cómo medir una jornada con batería y comprobar la hora tras un apagado prolongado.
+
 ## 2026-12-01 — Ajustes y navegación
 
 * Ajustes muestra la batería en la cabecera, dos barras amplias para brillo y volumen y un botón «Volver a la hora». Se acortó el final del deslizamiento entre ambas pantallas.

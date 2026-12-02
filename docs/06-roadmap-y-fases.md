@@ -43,7 +43,7 @@ Para avanzar con velocidad y **cero errores acumulados**, construiremos el reloj
 - **Tareas:**
   1. [x] Implementar `hal_rtc` para leer y guardar la fecha/hora en el chip **PCF85063** (`0x51`, codificación BCD y cálculo automático de día de la semana), manteniendo la hora incluso si se reinicia el procesador.
   2. [x] Crear el módulo `time_sync` para sincronizar la hora por servidor NTP vía Wi-Fi (`UTC-5`), por puerto serie USB (`TYYYY-MM-DD HH:MM:SS` / `monitor_serial.ps1 -SyncTime`).
-  3. [x] Diseñar e implementar **`scr_watchface`**: esfera de reloj principal personalizada con anillo de progreso de segundos (`304 × 304` px), día y fecha en español, hora gigante (`montserrat_48`) con toque para alternar formato `24H` / `12H (AM/PM)` y tarjetas inferiores de batería y brillo/estado.
+  3. [x] Implementar la esfera `scr_watchface`. La versión actual muestra fecha en español, hora de 12 horas en Bahnschrift y próxima cita sobre el fondo lunar.
 - **Criterio de éxito:** El reloj muestra la hora exacta, conserva la hora al apagarse/reiniciarse y luce tu propio diseño visual en alta resolución. _(Completado en Entrada #006 de la Bitácora)._
 
 ---
@@ -53,8 +53,10 @@ Para avanzar con velocidad y **cero errores acumulados**, construiremos el reloj
 - [x] El sensor QMI8658 mide la inclinación con el acelerómetro en modo de bajo consumo.
 - [x] El firmware reconoce la transición de brazo bajo a posición de lectura. También conserva el encendido por toque y el botón lateral.
 - [x] La pantalla se apaga después de 20 segundos de inactividad. El procesador sigue ejecutando el programa.
-- [ ] Medir autonomía con batería y comprobar la conservación de la hora tras un apagado prolongado.
-- Las pruebas físicas y sus resultados se registran en las entradas #010 y #011 de la bitácora.
+- [x] Verificar que el botón lateral permite volver a encender el reloj con el USB desconectado.
+- [ ] Medir una jornada de uso con batería. Cargar al 100 %, fijar el brillo al 50 % y anotar la hora y el porcentaje al desconectar, a las dos horas y al final del día. Registrar el tiempo de uso en muñeca, el tiempo en reposo y la disponibilidad del punto de acceso Wi-Fi del celular para poder repetir la prueba en condiciones comparables. Si el reloj se apaga antes, registrar cuándo se observó el apagado.
+- [ ] Comprobar por separado que la hora se conserva tras varias horas de apagado completo. Comparar con la hora del celular al encenderlo sin cable y antes de que se sincronice con Calendar.
+- Las pruebas físicas se registran en la [bitácora técnica](../logs/BITACORA_TECNICA.md), entradas #010, #011 y #021.
 
 ---
 
@@ -64,7 +66,7 @@ Para avanzar con velocidad y **cero errores acumulados**, construiremos el reloj
 - **Tareas:**
   1. **Deslizar hacia abajo:** Panel de control rápido (barra deslizante de brillo, nivel exacto de batería en mV/%, interruptor de Wi-Fi, modo linterna con pantalla blanca al 100%).
   2. **Deslizar hacia la izquierda/derecha:** Carrusel de utilidades hechas a tu medida (Cronómetro, Temporizador/Alarma con sonido por el altavoz `ES8311`, monitor de actividad/pasos).
-  3. [x] Brillo y volumen se guardan al soltar sus controles y se recuperan al arrancar.
+  3. [x] Deslizar entre la esfera y Ajustes. La cabecera indica la batería y si está cargando. Brillo y volumen se guardan al soltar los controles y se recuperan al arrancar.
 
 ---
 

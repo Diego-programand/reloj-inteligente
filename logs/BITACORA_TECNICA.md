@@ -307,6 +307,14 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 
 ---
 
+## Entrada #021 — 2026-12-02. Preparación de la prueba de autonomía
+
+* Se compiló el código de `3c85afd` sin la configuración privada de Calendar. Se verificó la huella SHA-256 del respaldo de fábrica. El programa instalado en el reloj se conservó.
+* El reloj respondió por COM5 y mantuvo la hora en marcha. El gestor de energía informó de un apagado por baja tensión. El medidor marcó 6 % a las 09:23 y 9 % a las 09:25, ambas lecturas con USB y carga activa. En la segunda lectura la pantalla estaba apagada. No hay una hora de inicio de descarga registrada.
+* Se cerró la revisión con el plan de medición descrito en la [fase 4](../docs/06-roadmap-y-fases.md#fase-4-movimiento-y-uso-diario-con-batería). La prueba con batería comienza al desconectar el reloj después de cargarlo.
+
+---
+
 ## Plantilla para Futuras Entradas (Copiar y Pegar)
 
 ```markdown

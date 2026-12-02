@@ -55,8 +55,11 @@ El usuario compró un reloj de desarrollo **ESP32-S3-Touch-AMOLED-2.06** (distri
 * **Fase 0 (Completada):** Backup íntegro de 32 MB (`backups/factory_backup_32MB.bin`, SHA256 verificado) subido a GitHub.
 * **Fase 1 (Completada):** Entorno PlatformIO (`platformio.ini`), driver `hal_power` (`AXP2101` en `0x34`), despertar de periféricos y escáner I2C de los 6 chips.
 * **Fase 2 (Completada):** Driver QSPI a 80 MHz con DMA (`hal_display`), driver táctil (`hal_touch`) y motor gráfico `LVGL v8.4.0` con doble buffer en Octal PSRAM (`ui_manager`).
-* **Fase 3 (Completada):** Driver RTC `PCF85063` (`hal_rtc`), servicio `time_sync` y primera `scr_watchface` con estética minimalista, formal y exclusiva en tonos neutros (solo hora y fecha sobre negro puro `#000000`, sin cards ni segundero).
-* **Próximo paso al retomar en casa:** **Fase 4: Movimiento (`QMI8658`), Cuenta Pasos y Ahorro de Batería** (encendido automático de pantalla al levantar la muñeca y apagado por inactividad).
+* **Fase 3 (Completada):** Hora conservada por el chip `PCF85063` y sincronización por USB. La esfera actual muestra fecha, hora de 12 horas en Bahnschrift y próxima cita sobre el fondo lunar.
+* **Fase 4 (En curso):** Despertar por gesto de muñeca, toque y botón lateral. La pantalla se apaga tras 20 segundos sin interacción y el procesador sigue activo. Se verificó el arranque sin cable.
+* **Fase 5 (Parcial):** Navegación entre la esfera y Ajustes, con indicador de batería y controles persistentes de brillo y volumen. Las utilidades locales quedan pendientes.
+* **Fase 6 (Parcial):** Google Calendar se verificó con citas reales mediante el punto de acceso Wi-Fi del celular. La esfera muestra el intervalo y abre el detalle de la agenda.
+* **Siguiente prueba:** Medir una jornada sin USB con brillo fijo y comprobar la conservación de la hora tras varias horas de apagado. Consultar el [plan de desarrollo](docs/06-roadmap-y-fases.md#fase-4-movimiento-y-uso-diario-con-batería).
 
 ---
 
