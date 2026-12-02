@@ -313,7 +313,7 @@ Este documento funciona como nuestro **diario de laboratorio**. Cada vez que pro
 * El reloj respondió por COM5 y mantuvo la hora en marcha. El gestor de energía informó de un apagado por baja tensión. El medidor marcó 6 % a las 09:23 y 9 % a las 09:25, ambas lecturas con USB y carga activa. En la segunda lectura la pantalla estaba apagada. No hay una hora de inicio de descarga registrada.
 * Se cerró la revisión con el plan de medición descrito en la [fase 4](../docs/06-roadmap-y-fases.md#fase-4-movimiento-y-uso-diario-con-batería). La prueba con batería comienza al desconectar el reloj después de cargarlo.
 * Primera descarga en reposo. A las 10:09 (hora de Colombia, aproximada según el aviso), el usuario confirmó que desconectó el reloj al 100 % y lo dejó sobre la mesa. El brillo y la disponibilidad del punto de acceso Wi-Fi quedan por confirmar.
-* A las 13:45, el usuario leyó 14 % tras unas 3 h 36 min sin cable. El indicador bajó 86 puntos porcentuales durante el intervalo. Quedan pendientes la lectura final y el diagnóstico de qué mantiene el consumo elevado en reposo.
+* A las 13:45, el usuario leyó 14 % tras unas 3 h 36 min sin cable. A las 15:40 informó que el reloj estaba completamente apagado. Habían pasado alrededor de 5 h 31 min desde la desconexión. El apagado ocurrió entre ambas lecturas y su hora exacta queda sin determinar. Queda pendiente identificar la causa del consumo elevado en reposo.
 
 ---
 
